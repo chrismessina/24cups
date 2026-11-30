@@ -10,6 +10,7 @@ import { StatRow } from './calendar'
 import { useAnonSpoilers, useCoffeeView, useToday, useTodayPeek } from '../lib/anon'
 import { PeekButton, usePeek } from '../components/Peek'
 import { FlavorPanel } from '../components/Flavors'
+import { ExportMenu } from '../components/ExportMenu'
 
 const route = getRouteApi('/public/coffee/$coffeeId')
 
@@ -256,6 +257,7 @@ export function CoffeePage() {
       ['Roast', info.roastLevel],
     ] as [string, string][]
   ).filter(([, v]) => v)
+  const exportMenu = <ExportMenu coffeeId={c.id} info={info} blind={!c.revealed && !anon} />
 
   return (
     <>
@@ -283,6 +285,7 @@ export function CoffeePage() {
               {todayPeek && anonToday && (
                 <PeekButton on onToggle={() => setTodayPeek(false)} className="border-line text-ink-2 hover:text-ink" />
               )}
+              {exportMenu}
             </div>
           ) : (
           <div className="mt-5 flex flex-wrap gap-2">
@@ -298,6 +301,7 @@ export function CoffeePage() {
               <Heart size={16} fill={c.favorited ? 'currentColor' : 'none'} className={c.favorited ? 'text-accent' : ''} />
               {c.favorited ? 'Favorited' : 'Favorite'}
             </button>
+            {exportMenu}
           </div>
           )}
 

@@ -155,3 +155,29 @@ func TestSpoilerMigrationKeepsOldToggle(t *testing.T) {
 		t.Errorf("migration: %v", got)
 	}
 }
+
+func TestCoffeeNotesForExport(t *testing.T) {
+	srv := setup(t)
+	s := srv.Config.Handler.(*Server)
+	s.db.Exec(`UPDATE coffees SET tasting_notes = 'Cherry, Cocoa', description = 'Juicy' WHERE id = 1`)
+	bob := newClient(t, srv)
+	bob.do("POST", "/auth/register", `{"username":"bob","password":"password1"}`, nil)
+
+	if st := bob.do("GET", "/coffees/1/notes", "", nil); st != 409 {
+		t.Fatalf("notes before opening: %d", st)
+	}
+	bob.do("POST", "/coffees/1/open", "", nil)
+	var n struct{ TastingNotes, Description string }
+	if st := bob.do("GET", "/coffees/1/notes", "", &n); st != 200 || n.TastingNotes != "Cherry, Cocoa" || n.Description != "Juicy" {
+		t.Fatalf("notes: %d %+v", st, n)
+	}
+	// Fetching notes for an export doesn't reveal the coffee.
+	var c CoffeeDetail
+	bob.do("GET", "/coffees/1", "", &c)
+	if c.Revealed || c.Info.TastingNotes != "" {
+		t.Errorf("export fetch revealed the coffee: revealed=%v notes=%q", c.Revealed, c.Info.TastingNotes)
+	}
+	if st := newClient(t, srv).do("GET", "/coffees/1/notes", "", nil); st != 401 {
+		t.Errorf("anonymous notes fetch: %d", st)
+	}
+}

@@ -400,6 +400,29 @@ func (s *Server) revealCoffee(w http.ResponseWriter, r *http.Request, u *User) e
 	return noContent(w)
 }
 
+// coffeeNotes returns an opened coffee's tasting notes and description
+// without revealing it, so an export can include them while the page itself
+// stays blind.
+func (s *Server) coffeeNotes(w http.ResponseWriter, r *http.Request, u *User) error {
+	id, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	if !s.hasOpened(r.Context(), u.ID, id) {
+		return errf(409, "open this coffee first")
+	}
+	var out struct {
+		TastingNotes string `json:"tastingNotes"`
+		Description  string `json:"description"`
+	}
+	if err := s.rdb.QueryRowContext(r.Context(), `SELECT tasting_notes, description FROM coffees WHERE id = ?`, id).Scan(&out.TastingNotes, &out.Description); err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	writeJSON(w, 200, out)
+	return nil
+}
+
 func (s *Server) hasOpened(ctx context.Context, userID, coffeeID int64) bool {
 	var x int
 	return s.rdb.QueryRowContext(ctx, `SELECT 1 FROM coffee_opens WHERE user_id = ? AND coffee_id = ?`, userID, coffeeID).Scan(&x) == nil
