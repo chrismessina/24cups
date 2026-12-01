@@ -354,7 +354,7 @@ export function CoffeePage() {
           </section>
         </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+        <aside className="space-y-4 lg:self-start">
           {c.revealed ? (
             <>
               <StatsPanel c={c} />
