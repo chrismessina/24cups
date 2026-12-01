@@ -56,6 +56,7 @@ var catalogGrinders = []CatalogGrinder{
 	{"Timemore C3", "hand", "Stock 38mm conical", 38, "conical"},
 	{"Timemore Chestnut S3", "hand", "Stock 42mm conical", 42, "conical"},
 	{"Timemore Sculptor 064S", "electric", "Stock 64mm flat", 64, "flat"},
+	{"Timemore Sculptor 078", "electric", "Stock 78mm flat", 78, "flat"},
 	{"Timemore Sculptor 078S", "electric", "Stock 78mm flat", 78, "flat"},
 	{"Varia VS3", "electric", "Stock 38mm conical", 38, "conical"},
 	{"Weber EG-1", "electric", "Stock 80mm flat", 80, "flat"},
