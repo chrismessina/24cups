@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -84,7 +85,7 @@ func TestFlavorCounts(t *testing.T) {
 	brewWith(b, 1, `"peach","honey"`, "")
 
 	f := flavorsOf(t, a, 1)
-	if f == nil || f.Tasters != 2 || f.Top != nil {
+	if f == nil || f.Tasters != 2 || f.Top != nil || f.Once != nil {
 		t.Fatalf("below threshold: %+v", f)
 	}
 
@@ -101,6 +102,9 @@ func TestFlavorCounts(t *testing.T) {
 	want := map[string]int{"peach": 2, "honey": 2}
 	if f.Tasters != 3 || !reflect.DeepEqual(got, want) {
 		t.Fatalf("counts: tasters=%d %v", f.Tasters, got)
+	}
+	if len(f.Once) != 0 {
+		t.Errorf("custom single-taster flavor in once: %+v", f.Once)
 	}
 	for _, x := range f.Top {
 		if x.Mine != (x.Name == "peach") {
@@ -202,5 +206,66 @@ func TestFlavorCatalogIsClean(t *testing.T) {
 			}
 			seen[f] = g.Group
 		}
+	}
+}
+
+// Flavors one person tagged go in Once; the viewer's own shared tags survive
+// the top-N cut.
+func TestFlavorOnceAndTopKeepsMine(t *testing.T) {
+	srv := setup(t)
+	us := users(t, &client{t: t, srv: srv}, 4)
+	var cat []string
+	for _, g := range catalogFlavors {
+		cat = append(cat, g.Items...)
+	}
+	common := cat[:flavorTopN]
+	rest := append([]string(nil), cat[flavorTopN:]...)
+	sort.Strings(rest)
+	late := rest[len(rest)-1] // must sort after every common flavor; checked below
+	single := rest[0]
+	for _, c := range common {
+		if c > late {
+			t.Fatalf("test setup: %q sorts after %q", c, late)
+		}
+	}
+	tag := func(u *client, fl ...string) {
+		t.Helper()
+		q := make([]string, len(fl))
+		for k, s := range fl {
+			q[k] = fmt.Sprintf("%q", s)
+		}
+		if _, st := brewWith(u, 1, strings.Join(q, ","), ""); st != 201 {
+			t.Fatalf("brew: %d", st)
+		}
+	}
+	// Each chunk of 10 common flavors is tagged by exactly two of us[0..2],
+	// so 30 flavors have two tasters each.
+	for i, u := range us[:3] {
+		for j := 0; j < flavorTopN; j += 10 {
+			if (i+j/10)%3 != 0 {
+				tag(u, common[j:j+10]...)
+			}
+		}
+	}
+	// late also has two tasters but loses the alphabetical tie-break.
+	tag(us[0], late)
+	tag(us[3], late, single, "zz custom")
+
+	f := flavorsOf(t, us[1], 1)
+	if len(f.Top) != flavorTopN || topMap(f)[late] != 0 {
+		t.Fatalf("other viewer: %d flavors, late=%d", len(f.Top), topMap(f)[late])
+	}
+	if len(f.Once) != 1 || f.Once[0].Name != single || f.Once[0].Mine {
+		t.Fatalf("once for other viewer: %+v", f.Once)
+	}
+
+	f = flavorsOf(t, us[3], 1)
+	last := f.Top[len(f.Top)-1]
+	if len(f.Top) != flavorTopN+1 || last.Name != late || !last.Mine || last.Count != 2 {
+		t.Fatalf("own flavor past the cut missing: %d flavors, last=%+v", len(f.Top), last)
+	}
+	// The custom flavor with one taster stays hidden.
+	if len(f.Once) != 1 || f.Once[0].Name != single || !f.Once[0].Mine {
+		t.Fatalf("once for tagger: %+v", f.Once)
 	}
 }

@@ -90,6 +90,8 @@ export interface Flavors {
   tasters: number
   /** Null until enough people have tagged it, or while tasting blind. */
   top: FlavorCount[] | null
+  /** Catalog flavors exactly one person tagged, alphabetical. Null when top is. */
+  once: FlavorCount[] | null
 }
 
 export interface CoffeeDetail extends Coffee {

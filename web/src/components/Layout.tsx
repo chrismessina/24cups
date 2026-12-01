@@ -6,7 +6,7 @@ import { meQuery } from '../api'
 import { useLiveUpdates } from '../lib/live'
 import { useLogout } from '../lib/logout'
 import { useAnonSpoilers } from '../lib/anon'
-import { ONYX_URL } from '../lib/links'
+import { ONYX_URL, STATUS_URL } from '../lib/links'
 
 const nav = [
   { to: '/', label: 'Calendar', icon: CalendarDays },
@@ -115,7 +115,10 @@ export function Layout() {
           </a>
           .{' '}
           It is not affiliated with, endorsed by, or sponsored by Onyx Coffee Lab or Fellow. All trademarks belong to
-          their respective owners.
+          their respective owners.{' '}
+          <a href={STATUS_URL} target="_blank" rel="noopener noreferrer" className="underline decoration-gold underline-offset-2 hover:text-ink">
+            Service status
+          </a>
         </div>
       </footer>
 

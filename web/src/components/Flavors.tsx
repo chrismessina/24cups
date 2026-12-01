@@ -161,6 +161,8 @@ export function FlavorPanel({ flavors }: { flavors: Flavors }) {
   const [all, setAll] = useState(false)
   const { tasters, top } = flavors
   const list = top ?? []
+  const once = flavors.once ?? []
+  const anyMine = list.some((f) => f.mine) || once.some((f) => f.mine)
   const shown = all ? list : list.slice(0, TOP_N)
   return (
     <section className="card p-5">
@@ -168,7 +170,7 @@ export function FlavorPanel({ flavors }: { flavors: Flavors }) {
         <p className="eyebrow">What people taste</p>
         {tasters > 0 && <span className="text-xs text-ink-3 tabular-nums">{plural(tasters, 'taster')}</span>}
       </div>
-      {top == null || list.length === 0 ? (
+      {top == null || (list.length === 0 && once.length === 0) ? (
         <p className="text-sm text-ink-2">
           {tasters === 0
             ? 'Nobody has tagged flavors yet. Add some when you log a brew.'
@@ -176,29 +178,47 @@ export function FlavorPanel({ flavors }: { flavors: Flavors }) {
         </p>
       ) : (
         <>
-          <ul className="space-y-2">
-            {shown.map((f) => {
-              const pct = Math.round((f.count / tasters) * 100)
-              return (
-                <li
-                  key={f.name}
-                  className="grid grid-cols-[minmax(0,7.5rem)_1fr_2.25rem_0.75rem] items-center gap-2 text-sm"
-                  title={`${plural(f.count, 'taster')} of ${tasters}`}
-                >
-                  <span className="truncate font-medium">{flavorLabel(f.name)}</span>
-                  <span className="h-2 overflow-hidden rounded-full bg-line">
-                    <span className="block h-full rounded-full bg-gold" style={{ width: `${Math.max(4, pct)}%` }} />
+          {list.length > 0 && (
+            <ul className="space-y-2">
+              {shown.map((f) => {
+                const pct = Math.round((f.count / tasters) * 100)
+                return (
+                  <li
+                    key={f.name}
+                    className="grid grid-cols-[minmax(0,7.5rem)_1fr_2.25rem_0.75rem] items-center gap-2 text-sm"
+                    title={`${plural(f.count, 'taster')} of ${tasters}`}
+                  >
+                    <span className="truncate font-medium">{flavorLabel(f.name)}</span>
+                    <span className="h-2 overflow-hidden rounded-full bg-line">
+                      <span className="block h-full rounded-full bg-gold" style={{ width: `${Math.max(4, pct)}%` }} />
+                    </span>
+                    <span className="text-right text-xs text-ink-3 tabular-nums">{pct}%</span>
+                    <span className="text-accent" aria-label={f.mine ? 'You tasted it' : undefined}>
+                      {f.mine ? '●' : ''}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {once.length > 0 && (
+            <div className={clsx('text-sm', list.length > 0 && 'mt-4 border-t border-line pt-3')}>
+              <p className="mb-1 text-xs text-ink-3">Tasted by one person</p>
+              <p className="text-ink-2">
+                {once.map((f, i) => (
+                  <span key={f.name}>
+                    {i > 0 && ', '}
+                    <span className={clsx(f.mine && 'font-medium text-ink')}>
+                      {flavorLabel(f.name)}
+                      {f.mine && <span className="text-accent" aria-label="You tasted it"> ●</span>}
+                    </span>
                   </span>
-                  <span className="text-right text-xs text-ink-3 tabular-nums">{pct}%</span>
-                  <span className="text-accent" aria-label={f.mine ? 'You tasted it' : undefined}>
-                    {f.mine ? '●' : ''}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
+                ))}
+              </p>
+            </div>
+          )}
           <div className="mt-3 flex items-center justify-between gap-2 text-xs text-ink-3">
-            {list.some((f) => f.mine) ? (
+            {anyMine ? (
               <span>
                 <span className="text-accent">●</span> you tasted it
               </span>

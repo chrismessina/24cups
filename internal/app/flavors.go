@@ -19,8 +19,9 @@ const (
 	// before the community list is shown, so one person's tags don't read as
 	// a consensus.
 	flavorMinTasters = 3
-	// customMinTasters is how many people must use a descriptor that isn't
-	// in the catalog before it's shown publicly (keeps typos and junk out).
+	// customMinTasters is how many people must use a descriptor before it
+	// joins the main list; below that, catalog ones go in Once and ones that
+	// aren't in the catalog are hidden (keeps typos and junk out).
 	customMinTasters = 2
 	// flavorTopN caps the list sent to clients.
 	flavorTopN = 30
@@ -120,6 +121,10 @@ type Flavors struct {
 	// Top is nil until at least flavorMinTasters people have tagged the
 	// coffee (or while the viewer is tasting blind).
 	Top []FlavorCount `json:"top"`
+	// Once lists catalog flavors exactly one person tagged, alphabetically
+	// (custom ones stay hidden until a second person uses them). Nil
+	// whenever Top is.
+	Once []FlavorCount `json:"once"`
 }
 
 // flavors returns community descriptor counts for one coffee. Custom
@@ -169,13 +174,17 @@ func (s *Server) coffeeFlavors(ctx context.Context, viewer *User, coffeeID int64
 			return nil, err
 		}
 	}
-	f.Top = []FlavorCount{}
+	f.Top, f.Once = []FlavorCount{}, []FlavorCount{}
 	for d, n := range counts {
-		if n < customMinTasters && !catalogFlavorSet[d] {
-			continue
+		fc := FlavorCount{Name: d, Count: n, Mine: mine[d]}
+		switch {
+		case n >= customMinTasters:
+			f.Top = append(f.Top, fc)
+		case catalogFlavorSet[d]:
+			f.Once = append(f.Once, fc)
 		}
-		f.Top = append(f.Top, FlavorCount{Name: d, Count: n, Mine: mine[d]})
 	}
+	sort.Slice(f.Once, func(i, j int) bool { return f.Once[i].Name < f.Once[j].Name })
 	sort.Slice(f.Top, func(i, j int) bool {
 		if f.Top[i].Count != f.Top[j].Count {
 			return f.Top[i].Count > f.Top[j].Count
@@ -183,7 +192,15 @@ func (s *Server) coffeeFlavors(ctx context.Context, viewer *User, coffeeID int64
 		return f.Top[i].Name < f.Top[j].Name
 	})
 	if len(f.Top) > flavorTopN {
-		f.Top = f.Top[:flavorTopN]
+		// Keep the viewer's own tags even past the cutoff so they can always
+		// find what they tasted.
+		top := f.Top[:flavorTopN:flavorTopN]
+		for _, fc := range f.Top[flavorTopN:] {
+			if fc.Mine {
+				top = append(top, fc)
+			}
+		}
+		f.Top = top
 	}
 	return f, nil
 }
