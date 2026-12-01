@@ -224,7 +224,7 @@ func (s *Server) getGroup(w http.ResponseWriter, r *http.Request, u *User) error
 	}
 	rows.Close()
 
-	stats, err := s.computeStats(r.Context(), 0, id)
+	stats, err := s.computeStats(r.Context(), id)
 	if err != nil {
 		return err
 	}
@@ -558,5 +558,71 @@ func (s *Server) setGroupName(w http.ResponseWriter, r *http.Request, u *User) e
 	}
 	s.notify(r, keyGroups)
 	writeJSON(w, 200, map[string]string{"displayName": name})
+	return nil
+}
+
+// GroupCoffeeDetail is one coffee as seen through a group: stats and
+// flavors count only its members, and brews are its members' shared ones.
+type GroupCoffeeDetail struct {
+	Group  Group         `json:"group"`
+	Coffee *CoffeeDetail `json:"coffee"`
+	Brews  []*Brew       `json:"brews"`
+}
+
+func (s *Server) getGroupCoffee(w http.ResponseWriter, r *http.Request, u *User) error {
+	gid, err := pathID(r, "id")
+	if err != nil {
+		return err
+	}
+	cid, err := pathID(r, "coffeeId")
+	if err != nil {
+		return err
+	}
+	g, err := s.loadGroup(r.Context(), u, gid)
+	if err != nil {
+		return err
+	}
+	d, err := s.coffeeDetail(r.Context(), u, cid, s.unlockedDay(r), gid)
+	if err != nil {
+		return err
+	}
+	out := &GroupCoffeeDetail{Group: *g, Coffee: d, Brews: []*Brew{}}
+	if !d.Revealed {
+		writeJSON(w, 200, out)
+		return nil
+	}
+	// Same sharing rule as the group page.
+	shared := `b.visibility = 'public'`
+	if g.Role != "" {
+		shared = `b.visibility IN ('public', 'groups')`
+	}
+	out.Brews, err = s.queryBrews(r.Context(), u, shared+` AND b.coffee_id = ?
+		AND b.user_id IN (SELECT user_id FROM group_members WHERE group_id = ?)`, 100, cid, gid)
+	if err != nil {
+		return err
+	}
+	rows, err := s.rdb.QueryContext(r.Context(), `
+		SELECT m.user_id, COALESCE(NULLIF(m.display_name, ''), u.display_name)
+		FROM group_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ?`, gid)
+	if err != nil {
+		return err
+	}
+	names := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var n string
+		if err := rows.Scan(&id, &n); err != nil {
+			rows.Close()
+			return err
+		}
+		names[id] = n
+	}
+	rows.Close()
+	for _, b := range out.Brews {
+		if n, ok := names[b.UserID]; ok {
+			b.DisplayName = n
+		}
+	}
+	writeJSON(w, 200, out)
 	return nil
 }

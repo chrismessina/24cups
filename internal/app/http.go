@@ -249,6 +249,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/groups/join", s.authed(s.joinGroupByCode))
 	m.HandleFunc("GET /api/groups/{id}", s.authed(s.getGroup))
 	m.HandleFunc("PUT /api/groups/{id}", s.authed(s.updateGroup))
+	m.HandleFunc("GET /api/groups/{id}/coffees/{coffeeId}", s.authed(s.getGroupCoffee))
 	m.HandleFunc("DELETE /api/groups/{id}", s.authed(s.deleteGroup))
 	m.HandleFunc("POST /api/groups/{id}/join", s.authed(s.joinPublicGroup))
 	m.HandleFunc("POST /api/groups/{id}/leave", s.authed(s.leaveGroup))

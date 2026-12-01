@@ -115,16 +115,26 @@ const includedRatings = `rating IS NOT NULL AND exclude_from_global = 0`
 
 // computeStats returns stats per coffee id from the in-memory store. If
 // memberOf > 0 only members of that group are counted.
-func (s *Server) computeStats(ctx context.Context, coffeeID, memberOf int64) (map[int64]*Stats, error) {
+func (s *Server) computeStats(ctx context.Context, memberOf int64) (map[int64]*Stats, error) {
 	if memberOf <= 0 {
 		return s.stats.all(), nil
 	}
-	rows, err := s.rdb.QueryContext(ctx, `SELECT user_id FROM group_members WHERE group_id = ?`, memberOf)
+	users, err := s.groupUsers(ctx, memberOf)
+	if err != nil {
+		return nil, err
+	}
+	return s.stats.forUsers(users), nil
+}
+
+// groupUsers lists a group's member ids (never nil, so it always reads as
+// a filter to the stats store).
+func (s *Server) groupUsers(ctx context.Context, groupID int64) ([]int64, error) {
+	rows, err := s.rdb.QueryContext(ctx, `SELECT user_id FROM group_members WHERE group_id = ?`, groupID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var users []int64
+	users := []int64{}
 	for rows.Next() {
 		var id int64
 		if err := rows.Scan(&id); err != nil {
@@ -132,14 +142,15 @@ func (s *Server) computeStats(ctx context.Context, coffeeID, memberOf int64) (ma
 		}
 		users = append(users, id)
 	}
-	return s.stats.forUsers(users), rows.Err()
+	return users, rows.Err()
 }
 
 // ---- handlers ----
 
 // today is the viewer's door number for today (see unlockedDay); its
-// sealed door gets a Preview.
-func (s *Server) loadCoffees(ctx context.Context, u *User, onlyID int64, today int) ([]*Coffee, error) {
+// sealed door gets a Preview. With memberOf > 0, stats count only that
+// group's members.
+func (s *Server) loadCoffees(ctx context.Context, u *User, onlyID int64, today int, memberOf int64) ([]*Coffee, error) {
 	q := `
 		SELECT c.id, c.day, c.name, c.origin, c.region, c.producer, c.process, c.variety, c.elevation,
 		       c.roast_level, c.tasting_notes, c.description,
@@ -157,7 +168,7 @@ func (s *Server) loadCoffees(ctx context.Context, u *User, onlyID int64, today i
 	q += ` ORDER BY c.day`
 	// Compute stats first: the pool has a single connection, so no other
 	// query may run while rows is open.
-	stats, err := s.computeStats(ctx, onlyID, 0)
+	stats, err := s.computeStats(ctx, memberOf)
 	if err != nil {
 		return nil, err
 	}
@@ -217,7 +228,7 @@ func (s *Server) loadCoffees(ctx context.Context, u *User, onlyID int64, today i
 }
 
 func (s *Server) listCoffees(w http.ResponseWriter, r *http.Request, u *User) error {
-	list, err := s.loadCoffees(r.Context(), u, 0, s.unlockedDay(r))
+	list, err := s.loadCoffees(r.Context(), u, 0, s.unlockedDay(r), 0)
 	if err != nil {
 		return err
 	}
@@ -233,57 +244,79 @@ func (s *Server) getCoffee(w http.ResponseWriter, r *http.Request, u *User) erro
 	if err != nil {
 		return err
 	}
-	list, err := s.loadCoffees(r.Context(), u, id, s.unlockedDay(r))
+	d, err := s.coffeeDetail(r.Context(), u, id, s.unlockedDay(r), 0)
 	if err != nil {
 		return err
 	}
+	writeJSON(w, 200, d)
+	return nil
+}
+
+// coffeeDetail loads one coffee for the viewer. With group > 0 its stats,
+// distribution and flavors count only that group's members, and the
+// per-group summaries are left out.
+func (s *Server) coffeeDetail(ctx context.Context, u *User, id int64, today int, group int64) (*CoffeeDetail, error) {
+	var users []int64 // nil = everyone
+	if group > 0 {
+		var err error
+		if users, err = s.groupUsers(ctx, group); err != nil {
+			return nil, err
+		}
+	}
+	list, err := s.loadCoffees(ctx, u, id, today, group)
+	if err != nil {
+		return nil, err
+	}
 	if len(list) == 0 {
-		return errNotFound
+		return nil, errNotFound
 	}
 	d := &CoffeeDetail{Coffee: *list[0]}
 	if d.Opened || d.Stats != nil {
 		full := d.Revealed || !d.Opened
-		if d.Flavors, err = s.coffeeFlavors(r.Context(), u, id, full); err != nil {
-			return err
+		if d.Flavors, err = s.coffeeFlavors(ctx, u, id, users, full); err != nil {
+			return nil, err
 		}
 	}
-	if d.Revealed || (!d.Opened && d.Stats != nil) {
-		d.Distribution = s.stats.distribution(id)
+	if !d.Revealed && (d.Opened || d.Stats == nil) {
+		return d, nil
+	}
+	d.Distribution = s.stats.distribution(id, users)
+	if group > 0 {
+		return d, nil
+	}
 
-		groups, err := s.rdb.QueryContext(r.Context(), `
-			SELECT g.id, g.name FROM groups g JOIN group_members m ON m.group_id = g.id
-			WHERE m.user_id = ? ORDER BY g.name`, u.ID)
-		if err != nil {
-			return err
-		}
-		type gref struct {
-			id   int64
-			name string
-		}
-		var refs []gref
-		for groups.Next() {
-			var g gref
-			if err := groups.Scan(&g.id, &g.name); err != nil {
-				groups.Close()
-				return err
-			}
-			refs = append(refs, g)
-		}
-		groups.Close()
-		for _, g := range refs {
-			st, err := s.computeStats(r.Context(), id, g.id)
-			if err != nil {
-				return err
-			}
-			gs := GroupStats{GroupID: g.id, GroupName: g.name}
-			if v := st[id]; v != nil {
-				gs.Stats = *v
-			}
-			d.GroupStats = append(d.GroupStats, gs)
-		}
+	groups, err := s.rdb.QueryContext(ctx, `
+		SELECT g.id, g.name FROM groups g JOIN group_members m ON m.group_id = g.id
+		WHERE m.user_id = ? ORDER BY g.name`, u.ID)
+	if err != nil {
+		return nil, err
 	}
-	writeJSON(w, 200, d)
-	return nil
+	type gref struct {
+		id   int64
+		name string
+	}
+	var refs []gref
+	for groups.Next() {
+		var g gref
+		if err := groups.Scan(&g.id, &g.name); err != nil {
+			groups.Close()
+			return nil, err
+		}
+		refs = append(refs, g)
+	}
+	groups.Close()
+	for _, g := range refs {
+		st, err := s.computeStats(ctx, g.id)
+		if err != nil {
+			return nil, err
+		}
+		gs := GroupStats{GroupID: g.id, GroupName: g.name}
+		if v := st[id]; v != nil {
+			gs.Stats = *v
+		}
+		d.GroupStats = append(d.GroupStats, gs)
+	}
+	return d, nil
 }
 
 func (s *Server) coffeeExists(ctx context.Context, id int64) error {

@@ -174,7 +174,7 @@ func TestFlavorStoreMatchesDatabase(t *testing.T) {
 		}
 	}
 	for coffee := int64(1); coffee <= 2; coffee++ {
-		tasters, counts := s.stats.flavors(coffee)
+		tasters, counts := s.stats.flavors(coffee, nil)
 		var wantTasters int
 		s.rdb.QueryRow(`SELECT COUNT(DISTINCT b.user_id) FROM brew_descriptors d JOIN brews b ON b.id = d.brew_id
 			WHERE b.coffee_id = ? AND `+includedFlavors, coffee).Scan(&wantTasters)

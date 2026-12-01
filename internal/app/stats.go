@@ -236,12 +236,25 @@ func (s *statsStore) all() map[int64]*Stats {
 	return out
 }
 
-func (s *statsStore) distribution(coffeeID int64) []int {
+// distribution returns a coffee's rating histogram. A non-nil users counts
+// only those users (a group).
+func (s *statsStore) distribution(coffeeID int64, users []int64) []int {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	d := make([]int, maxRating)
-	if a := s.coffees[coffeeID]; a != nil {
+	a := s.coffees[coffeeID]
+	switch {
+	case a == nil:
+	case users == nil:
 		copy(d, a.hist[:])
+	default:
+		for _, u := range users {
+			if p := a.pairs[u]; p != nil {
+				for i, c := range p.hist {
+					d[i] += c
+				}
+			}
+		}
 	}
 	return d
 }

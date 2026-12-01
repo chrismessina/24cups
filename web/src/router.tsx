@@ -10,6 +10,7 @@ import { RankingsPage } from './routes/rankings'
 import { BrewsPage } from './routes/brews'
 import { NewBrewPage, EditBrewPage } from './routes/brew-form'
 import { GroupsPage, GroupPage, JoinPage } from './routes/groups'
+import { GroupCoffeePage } from './routes/group-coffee'
 import { ProfilePage } from './routes/profile'
 
 interface Ctx {
@@ -112,6 +113,15 @@ const groupRoute = createRoute({
   },
   component: GroupPage,
 })
+const groupCoffeeRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/groups/$groupId/coffee/$coffeeId',
+  params: {
+    parse: (p) => ({ groupId: Number(p.groupId), coffeeId: Number(p.coffeeId) }),
+    stringify: (p) => ({ groupId: String(p.groupId), coffeeId: String(p.coffeeId) }),
+  },
+  component: GroupCoffeePage,
+})
 const joinRoute = createRoute({ getParentRoute: () => appRoute, path: '/join/$code', component: JoinPage })
 const profileRoute = createRoute({ getParentRoute: () => appRoute, path: '/profile', component: ProfilePage })
 
@@ -126,6 +136,7 @@ const routeTree = rootRoute.addChildren([
     editBrewRoute,
     groupsRoute,
     groupRoute,
+    groupCoffeeRoute,
     joinRoute,
     profileRoute,
   ]),

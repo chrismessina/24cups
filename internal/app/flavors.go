@@ -127,9 +127,9 @@ type Flavors struct {
 	Once []FlavorCount `json:"once"`
 }
 
-// flavors returns community descriptor counts for one coffee. Custom
-// descriptors need customMinTasters users before they appear.
-func (s *statsStore) flavors(coffeeID int64) (tasters int, counts map[string]int) {
+// flavors returns community descriptor counts for one coffee. A non-nil
+// users counts only those users (a group).
+func (s *statsStore) flavors(coffeeID int64, users []int64) (tasters int, counts map[string]int) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	counts = map[string]int{}
@@ -137,18 +137,31 @@ func (s *statsStore) flavors(coffeeID int64) (tasters int, counts map[string]int
 	if a == nil {
 		return 0, counts
 	}
-	for _, set := range a.flavors {
+	add := func(set map[string]struct{}) {
+		tasters++
 		for d := range set {
 			counts[d]++
 		}
 	}
-	return len(a.flavors), counts
+	if users == nil {
+		for _, set := range a.flavors {
+			add(set)
+		}
+	} else {
+		for _, u := range users {
+			if set := a.flavors[u]; set != nil {
+				add(set)
+			}
+		}
+	}
+	return tasters, counts
 }
 
-// coffeeFlavors builds the public flavor summary for a coffee. With full set
-// to false only the taster count is returned (blind tasting).
-func (s *Server) coffeeFlavors(ctx context.Context, viewer *User, coffeeID int64, full bool) (*Flavors, error) {
-	tasters, counts := s.stats.flavors(coffeeID)
+// coffeeFlavors builds the public flavor summary for a coffee, counting only
+// users when it is non-nil (a group). With full set to false only the
+// taster count is returned (blind tasting).
+func (s *Server) coffeeFlavors(ctx context.Context, viewer *User, coffeeID int64, users []int64, full bool) (*Flavors, error) {
+	tasters, counts := s.stats.flavors(coffeeID, users)
 	f := &Flavors{Tasters: tasters}
 	if !full || tasters < flavorMinTasters {
 		return f, nil

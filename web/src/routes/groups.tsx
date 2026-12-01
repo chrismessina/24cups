@@ -269,7 +269,11 @@ export function GroupPage() {
               <ol className="card divide-y divide-line overflow-hidden">
                 {ranked.map((c, i) => (
                   <li key={c.coffeeId}>
-                    <Link to="/coffee/$coffeeId" params={{ coffeeId: c.coffeeId }} className="flex items-center gap-3 px-4 py-3 hover:bg-paper-2">
+                    <Link
+                      to={c.name ? '/groups/$groupId/coffee/$coffeeId' : '/coffee/$coffeeId'}
+                      params={{ groupId, coffeeId: c.coffeeId }}
+                      className="flex items-center gap-3 px-4 py-3 hover:bg-paper-2"
+                    >
                       <span className="display w-7 text-xl text-ink-3">{sort === 'day' ? c.day : i + 1}</span>
                       <div className="min-w-0 flex-1">
                         <p className={clsx('truncate font-semibold', !c.name && 'text-ink-3')}>{c.name ?? `Day ${c.day} (unopened)`}</p>

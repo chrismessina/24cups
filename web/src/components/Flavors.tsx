@@ -157,7 +157,7 @@ export function FlavorPicker({
 }
 
 /** "What people taste" on the coffee page (only once revealed). */
-export function FlavorPanel({ flavors }: { flavors: Flavors }) {
+export function FlavorPanel({ flavors, title = 'What people taste' }: { flavors: Flavors; title?: string }) {
   const [all, setAll] = useState(false)
   const { tasters, top } = flavors
   const list = top ?? []
@@ -167,7 +167,7 @@ export function FlavorPanel({ flavors }: { flavors: Flavors }) {
   return (
     <section className="card p-5">
       <div className="mb-3 flex items-baseline justify-between gap-2">
-        <p className="eyebrow">What people taste</p>
+        <p className="eyebrow">{title}</p>
         {tasters > 0 && <span className="text-xs text-ink-3 tabular-nums">{plural(tasters, 'taster')}</span>}
       </div>
       {top == null || (list.length === 0 && once.length === 0) ? (
@@ -201,6 +201,11 @@ export function FlavorPanel({ flavors }: { flavors: Flavors }) {
               })}
             </ul>
           )}
+          {list.length > TOP_N && (
+            <button type="button" className="mt-2 text-xs font-semibold text-ink-3 hover:text-ink" onClick={() => setAll(!all)}>
+              {all ? 'Show fewer' : `Show all ${list.length}`}
+            </button>
+          )}
           {once.length > 0 && (
             <div className={clsx('text-sm', list.length > 0 && 'mt-4 border-t border-line pt-3')}>
               <p className="mb-1 text-xs text-ink-3">Tasted by one person</p>
@@ -217,20 +222,11 @@ export function FlavorPanel({ flavors }: { flavors: Flavors }) {
               </p>
             </div>
           )}
-          <div className="mt-3 flex items-center justify-between gap-2 text-xs text-ink-3">
-            {anyMine ? (
-              <span>
-                <span className="text-accent">●</span> you tasted it
-              </span>
-            ) : (
-              <span />
-            )}
-            {list.length > TOP_N && (
-              <button type="button" className="font-semibold hover:text-ink" onClick={() => setAll(!all)}>
-                {all ? 'Show fewer' : `Show all ${list.length}`}
-              </button>
-            )}
-          </div>
+          {anyMine && (
+            <p className="mt-3 text-xs text-ink-3">
+              <span className="text-accent">●</span> you tasted it
+            </p>
+          )}
         </>
       )}
     </section>

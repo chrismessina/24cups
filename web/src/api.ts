@@ -101,6 +101,15 @@ export interface CoffeeDetail extends Coffee {
   flavors?: Flavors
 }
 
+/** One coffee seen through a group: stats and flavors count only its members. */
+export interface GroupCoffeeDetail {
+  group: Group
+  /** groupStats is never set here. */
+  coffee: CoffeeDetail
+  /** Members' shared brews; empty until the viewer has revealed the coffee. */
+  brews: Brew[]
+}
+
 export interface RecipeFields {
   method: string
   doseG: number | null
@@ -305,6 +314,12 @@ export const discoverGroupsQuery = (q: string) =>
   })
 export const groupQuery = (id: number) =>
   queryOptions({ queryKey: ['groups', id], queryFn: () => api<GroupDetail>(`/groups/${id}`) })
+
+export const groupCoffeeQuery = (groupId: number, coffeeId: number) =>
+  queryOptions({
+    queryKey: ['groups', groupId, 'coffees', coffeeId],
+    queryFn: () => api<GroupCoffeeDetail>(`/groups/${groupId}/coffees/${coffeeId}`),
+  })
 
 // ---------- mutations ----------
 
