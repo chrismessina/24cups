@@ -1,11 +1,11 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, Coffee, Eye, EyeOff, LogOut, Trophy, User as UserIcon, Users } from 'lucide-react'
-import { meQuery } from '../api'
+import { CalendarDays, Coffee, DoorOpen, Eye, EyeOff, LogOut, Trophy, User as UserIcon, Users, type LucideIcon } from 'lucide-react'
+import { coffeesQuery, meQuery } from '../api'
 import { useLiveUpdates } from '../lib/live'
 import { useLogout } from '../lib/logout'
-import { useAnonSpoilers } from '../lib/anon'
+import { useAnonSpoilers, useCoffeeView, useToday } from '../lib/anon'
 import { ONYX_URL, STATUS_URL } from '../lib/links'
 
 const nav = [
@@ -15,6 +15,26 @@ const nav = [
   { to: '/groups', label: 'Groups', icon: Users },
   { to: '/profile', label: 'Profile', icon: UserIcon },
 ] as const
+
+/** Today's coffee id, or null outside the calendar's days. */
+function useTodayCoffeeId(enabled: boolean): number | null {
+  const { view, ready } = useCoffeeView()
+  const { day } = useToday()
+  const { data } = useQuery({ ...coffeesQuery(view), enabled: enabled && ready && day != null })
+  return data?.find((c) => c.day === day)?.id ?? null
+}
+
+/** A nav entry: either a fixed page or today's coffee. */
+type NavItem = { key: string; label: string; icon: LucideIcon; link: { to: string; params?: object; exact?: boolean } }
+
+function useNavItems(enabled: boolean): NavItem[] {
+  const todayId = useTodayCoffeeId(enabled)
+  const items: NavItem[] = nav.map((n) => ({ key: n.to, label: n.label, icon: n.icon, link: { to: n.to, exact: n.to === '/' } }))
+  if (todayId != null) {
+    items.splice(1, 0, { key: 'today', label: 'Today', icon: DoorOpen, link: { to: '/coffee/$coffeeId', params: { coffeeId: todayId } } })
+  }
+  return items
+}
 
 export function Logo() {
   return (
@@ -76,6 +96,7 @@ export function Layout() {
   const { data: me } = useQuery(meQuery)
   useLiveUpdates(!!me)
   const logout = useLogout()
+  const items = useNavItems(!!me)
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -85,11 +106,12 @@ export function Layout() {
           {me === null && <AnonNav />}
           {me && (
             <nav className="hidden items-center gap-1 md:flex">
-              {nav.map((n) => (
+              {items.map((n) => (
                 <Link
-                  key={n.to}
-                  to={n.to}
-                  activeOptions={{ exact: n.to === '/' }}
+                  key={n.key}
+                  to={n.link.to}
+                  params={n.link.params as never}
+                  activeOptions={{ exact: n.link.exact }}
                   className="rounded-full px-3.5 py-2 text-sm font-semibold text-ink-2 transition hover:text-ink data-[status=active]:bg-heading data-[status=active]:text-paper"
                 >
                   {n.label}
@@ -124,12 +146,13 @@ export function Layout() {
 
       {me && (
         <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-gold/40 bg-paper/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-          <div className="mx-auto grid max-w-md grid-cols-5">
-            {nav.map((n) => (
+          <div className="mx-auto grid max-w-md" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+            {items.map((n) => (
               <Link
-                key={n.to}
-                to={n.to}
-                activeOptions={{ exact: n.to === '/' }}
+                key={n.key}
+                to={n.link.to}
+                params={n.link.params as never}
+                activeOptions={{ exact: n.link.exact }}
                 className="group flex flex-col items-center gap-1 py-2.5 text-[0.65rem] font-semibold text-ink-3 data-[status=active]:text-ink"
               >
                 <n.icon size={22} className="group-data-[status=active]:text-accent" />
