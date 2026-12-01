@@ -162,8 +162,11 @@ export function FlavorPanel({ flavors, title = 'What people taste' }: { flavors:
   const { tasters, top } = flavors
   const list = top ?? []
   const once = flavors.once ?? []
-  const anyMine = list.some((f) => f.mine) || once.some((f) => f.mine)
   const shown = all ? list : list.slice(0, TOP_N)
+  // Unique notes (one taster each) sit behind the same toggle as the long
+  // tail of the list, unless they're all there is.
+  const hidden = Math.max(0, list.length - TOP_N) + (list.length > 0 ? once.length : 0)
+  const showOnce = once.length > 0 && (all || list.length === 0)
   return (
     <section className="card p-5">
       <div className="mb-3 flex items-baseline justify-between gap-2">
@@ -185,47 +188,38 @@ export function FlavorPanel({ flavors, title = 'What people taste' }: { flavors:
                 return (
                   <li
                     key={f.name}
-                    className="grid grid-cols-[minmax(0,7.5rem)_1fr_2.25rem_0.75rem] items-center gap-2 text-sm"
+                    className="grid grid-cols-[minmax(0,7.5rem)_1fr_2.25rem] items-center gap-2 text-sm"
                     title={`${plural(f.count, 'taster')} of ${tasters}`}
                   >
-                    <span className="truncate font-medium">{flavorLabel(f.name)}</span>
+                    <span className={clsx('truncate', f.mine ? 'font-bold text-ink' : 'text-ink-2')}>{flavorLabel(f.name)}</span>
                     <span className="h-2 overflow-hidden rounded-full bg-line">
                       <span className="block h-full rounded-full bg-gold" style={{ width: `${Math.max(4, pct)}%` }} />
                     </span>
                     <span className="text-right text-xs text-ink-3 tabular-nums">{pct}%</span>
-                    <span className="text-accent" aria-label={f.mine ? 'You tasted it' : undefined}>
-                      {f.mine ? '●' : ''}
-                    </span>
                   </li>
                 )
               })}
             </ul>
           )}
-          {list.length > TOP_N && (
+          {hidden > 0 && (
             <button type="button" className="mt-2 text-xs font-semibold text-ink-3 hover:text-ink" onClick={() => setAll(!all)}>
-              {all ? 'Show fewer' : `Show all ${list.length}`}
+              {all ? 'Show fewer' : `Show ${hidden} more`}
             </button>
           )}
-          {once.length > 0 && (
+          {showOnce && (
             <div className={clsx('text-sm', list.length > 0 && 'mt-4 border-t border-line pt-3')}>
-              <p className="mb-1 text-xs text-ink-3">Tasted by one person</p>
+              <p className="mb-1 text-xs text-ink-3">Unique notes</p>
               <p className="text-ink-2">
                 {once.map((f, i) => (
                   <span key={f.name}>
                     {i > 0 && ', '}
-                    <span className={clsx(f.mine && 'font-medium text-ink')}>
+                    <span className={clsx(f.mine && 'font-bold text-ink')}>
                       {flavorLabel(f.name)}
-                      {f.mine && <span className="text-accent" aria-label="You tasted it"> ●</span>}
                     </span>
                   </span>
                 ))}
               </p>
             </div>
-          )}
-          {anyMine && (
-            <p className="mt-3 text-xs text-ink-3">
-              <span className="text-accent">●</span> you tasted it
-            </p>
           )}
         </>
       )}
