@@ -52,10 +52,10 @@ export function BrewCard({ brew, showCoffee = false, showUser = true }: { brew: 
           </div>
         </div>
       </header>
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+      <dl className="mt-3 grid grid-cols-[auto_auto_auto] justify-between gap-x-4 gap-y-2 text-sm">
         <div>
           <dt className="eyebrow">Ratio</dt>
-          <dd className="tabular-nums">{formatRatio(brew)}</dd>
+          <dd className="tabular-nums">{formatRatio(brew).replace(' → ', '\u00a0→\u00a0')}</dd>
         </div>
         <div>
           <dt className="eyebrow">Temp</dt>
@@ -64,8 +64,10 @@ export function BrewCard({ brew, showCoffee = false, showUser = true }: { brew: 
         <div>
           <dt className="eyebrow">Time</dt>
           <dd className="tabular-nums">
-            {formatTime(brew.actualTimeS)}
-            {brew.targetTimeS != null && <span className="text-ink-3"> / {formatTime(brew.targetTimeS)}</span>}
+            <span className="whitespace-nowrap">
+              {formatTime(brew.actualTimeS)}
+              {brew.targetTimeS != null && <span className="text-ink-3"> / {formatTime(brew.targetTimeS)}</span>}
+            </span>
             {timeDiff != null && timeDiff !== 0 && (
               <span className="ml-1 text-xs text-ink-3">
                 ({timeDiff > 0 ? '+' : '−'}
@@ -74,7 +76,7 @@ export function BrewCard({ brew, showCoffee = false, showUser = true }: { brew: 
             )}
           </dd>
         </div>
-        <div>
+        <div className="col-span-3 min-w-0">
           <dt className="eyebrow">Grind</dt>
           <dd className="truncate" title={[brew.grinderLabel, brew.burrset, brew.grindSetting].filter(Boolean).join(' · ')}>
             {brew.grindSetting || '—'}
