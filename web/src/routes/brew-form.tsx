@@ -28,6 +28,7 @@ type Draft = Omit<BrewInput, 'ratio'> & { ratio: number | null }
 
 const emptyDraft = (coffeeId: number | undefined, visibility: Visibility): Draft => ({
   coffeeId: coffeeId ?? 0,
+  title: '',
   recipeId: null,
   method: '',
   doseG: null,
@@ -48,6 +49,7 @@ const emptyDraft = (coffeeId: number | undefined, visibility: Visibility): Draft
 function fromBrew(b: Brew): Draft {
   return {
     coffeeId: b.coffeeId,
+    title: b.title,
     recipeId: b.recipeId,
     method: b.method,
     doseG: b.doseG,
@@ -133,6 +135,9 @@ function BrewForm({ initial, brewId }: { initial: Draft; brewId?: number }) {
             </select>
           </Field>
           {coffee && !coffee.opened && <p className="text-xs text-ink-3">Saving this brew will open door {coffee.day}.</p>}
+          <Field label="Title (optional)">
+            <input className="input" value={d.title} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Second try, finer" maxLength={80} />
+          </Field>
         </section>
 
         <section className="card space-y-4 p-5">

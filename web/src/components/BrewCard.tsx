@@ -21,10 +21,13 @@ export function BrewCard({ brew, showCoffee = false, showUser = true }: { brew: 
             </Link>
           )}
           <p className="font-semibold">
-            {brew.method}
+            {brew.title || brew.method}
             {showUser && <span className="font-normal text-ink-2"> by {brew.mine ? 'you' : brew.displayName}</span>}
           </p>
-          <p className="text-xs text-ink-3">{formatDate(brew.brewedAt)}</p>
+          <p className="text-xs text-ink-3">
+            {brew.title && `${brew.method} · `}
+            {formatDate(brew.brewedAt)}
+          </p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
           {brew.rating != null ? <Stars value={brew.rating / 4} size={15} /> : <span className="text-xs text-ink-3">Unrated</span>}

@@ -22,6 +22,8 @@ type Brew struct {
 	CoffeeDay  int     `json:"coffeeDay"`
 	CoffeeName *string `json:"coffeeName"` // nil if the viewer hasn't opened it
 
+	Title string `json:"title"`
+
 	RecipeID *int64 `json:"recipeId"`
 	RecipeFields
 	ActualTimeS *int64 `json:"actualTimeS"`
@@ -59,7 +61,7 @@ func (s *Server) queryBrews(ctx context.Context, viewer *User, where string, lim
 	q := `
 		SELECT b.id, b.user_id, u.username, u.display_name, b.coffee_id, c.day,
 		       CASE WHEN o.user_id IS NULL THEN NULL ELSE c.name END,
-		       b.recipe_id, b.method, b.dose_g, b.ratio, b.temp_c, b.target_time_s, b.actual_time_s,
+		       b.title, b.recipe_id, b.method, b.dose_g, b.ratio, b.temp_c, b.target_time_s, b.actual_time_s,
 		       b.grinder_id, b.grinder_label, b.burrset, b.grind_setting,
 		       b.rating, b.notes, b.visibility, b.exclude_from_global, b.brewed_at
 		FROM brews b
@@ -78,7 +80,7 @@ func (s *Server) queryBrews(ctx context.Context, viewer *User, where string, lim
 	for rows.Next() {
 		b := &Brew{}
 		if err := rows.Scan(&b.ID, &b.UserID, &b.Username, &b.DisplayName, &b.CoffeeID, &b.CoffeeDay, &b.CoffeeName,
-			&b.RecipeID, &b.Method, &b.DoseG, &b.Ratio, &b.TempC, &b.TargetTimeS, &b.ActualTimeS,
+			&b.Title, &b.RecipeID, &b.Method, &b.DoseG, &b.Ratio, &b.TempC, &b.TargetTimeS, &b.ActualTimeS,
 			&b.GrinderID, &b.GrinderLabel, &b.Burrset, &b.GrindSetting,
 			&b.Rating, &b.Notes, &b.Visibility, &b.ExcludeFromGlobal, &b.BrewedAt); err != nil {
 			return nil, err
@@ -170,6 +172,7 @@ func (s *Server) getBrew(w http.ResponseWriter, r *http.Request, u *User) error 
 
 type brewInput struct {
 	CoffeeID int64  `json:"coffeeId"`
+	Title    string `json:"title"`
 	RecipeID *int64 `json:"recipeId"`
 	RecipeFields
 	ActualTimeS       *int64   `json:"actualTimeS"`
@@ -210,6 +213,9 @@ func (s *Server) readBrew(w http.ResponseWriter, r *http.Request, u *User) (*bre
 		return nil, "", errf(400, "rating must be between ¼ and 5 stars")
 	}
 	var err error
+	if in.Title, err = trimMax("title", in.Title, 80); err != nil {
+		return nil, "", err
+	}
 	if in.GrindSetting, err = trimMax("grind setting", in.GrindSetting, 40); err != nil {
 		return nil, "", err
 	}
@@ -283,10 +289,10 @@ func (s *Server) createBrew(w http.ResponseWriter, r *http.Request, u *User) err
 		return err
 	}
 	res, err := tx.Exec(`
-		INSERT INTO brews(user_id, coffee_id, recipe_id, method, dose_g, ratio, temp_c, target_time_s, actual_time_s,
+		INSERT INTO brews(user_id, coffee_id, title, recipe_id, method, dose_g, ratio, temp_c, target_time_s, actual_time_s,
 		                  grinder_id, grinder_label, burrset, grind_setting, rating, notes, visibility, exclude_from_global, brewed_at, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		u.ID, in.CoffeeID, in.RecipeID, in.Method, in.DoseG, in.Ratio, in.TempC, in.TargetTimeS, in.ActualTimeS,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		u.ID, in.CoffeeID, in.Title, in.RecipeID, in.Method, in.DoseG, in.Ratio, in.TempC, in.TargetTimeS, in.ActualTimeS,
 		in.GrinderID, label, in.Burrset, in.GrindSetting, in.Rating, in.Notes, in.Visibility, boolInt(in.ExcludeFromGlobal), *in.BrewedAt, now())
 	if err != nil {
 		return err
@@ -332,11 +338,11 @@ func (s *Server) updateBrew(w http.ResponseWriter, r *http.Request, u *User) err
 	}
 	defer tx.Rollback()
 	res, err := tx.Exec(`
-		UPDATE brews SET coffee_id=?, recipe_id=?, method=?, dose_g=?, ratio=?, temp_c=?, target_time_s=?, actual_time_s=?,
+		UPDATE brews SET coffee_id=?, title=?, recipe_id=?, method=?, dose_g=?, ratio=?, temp_c=?, target_time_s=?, actual_time_s=?,
 		       grinder_id=?, grinder_label=CASE WHEN ? IS NULL THEN grinder_label ELSE ? END, burrset=?, grind_setting=?,
 		       rating=?, notes=?, visibility=COALESCE(NULLIF(?, ''), visibility), exclude_from_global=?, brewed_at=?
 		WHERE id = ? AND user_id = ?`,
-		in.CoffeeID, in.RecipeID, in.Method, in.DoseG, in.Ratio, in.TempC, in.TargetTimeS, in.ActualTimeS,
+		in.CoffeeID, in.Title, in.RecipeID, in.Method, in.DoseG, in.Ratio, in.TempC, in.TargetTimeS, in.ActualTimeS,
 		in.GrinderID, in.GrinderID, label, in.Burrset, in.GrindSetting,
 		in.Rating, in.Notes, in.Visibility, boolInt(in.ExcludeFromGlobal), *in.BrewedAt, id, u.ID)
 	if err != nil {

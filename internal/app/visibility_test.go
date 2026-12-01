@@ -104,8 +104,9 @@ func TestVisibilityMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Rebuild a v7 database: undo v8, then mark it v7.
+	// Rebuild a v7 database: undo v9 and v8, then mark it v7.
 	for _, q := range []string{
+		`ALTER TABLE brews DROP COLUMN title`,
 		`ALTER TABLE brews ADD COLUMN is_public INTEGER NOT NULL DEFAULT 1`,
 		`ALTER TABLE brews DROP COLUMN visibility`,
 		`ALTER TABLE users DROP COLUMN default_visibility`,

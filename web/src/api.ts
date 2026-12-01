@@ -130,6 +130,7 @@ export interface Brew extends RecipeFields {
   coffeeId: number
   coffeeDay: number
   coffeeName: string | null
+  title: string
   recipeId: number | null
   actualTimeS: number | null
   grinderId: number | null
@@ -147,6 +148,7 @@ export interface Brew extends RecipeFields {
 
 export interface BrewInput extends RecipeFields {
   coffeeId: number
+  title: string
   recipeId: number | null
   actualTimeS: number | null
   grinderId: number | null

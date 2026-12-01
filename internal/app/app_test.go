@@ -152,3 +152,23 @@ func TestGroupsAndCSRF(t *testing.T) {
 }
 
 func itoa(i int64) string { b, _ := json.Marshal(i); return string(b) }
+
+func TestBrewTitle(t *testing.T) {
+	srv := setup(t)
+	a := newClient(t, srv)
+	a.do("POST", "/auth/register", `{"username":"alice","password":"password1"}`, nil)
+
+	var b Brew
+	if s := a.do("POST", "/brews", `{"coffeeId":1,"method":"V60","ratio":16,"title":"  Second try, finer  "}`, &b); s != 201 {
+		t.Fatalf("create: %d", s)
+	}
+	if b.Title != "Second try, finer" {
+		t.Errorf("title = %q", b.Title)
+	}
+	if s := a.do("PUT", "/brews/"+itoa(b.ID), `{"coffeeId":1,"method":"V60","ratio":16,"title":""}`, &b); s != 200 || b.Title != "" {
+		t.Errorf("clear title: %d %q", s, b.Title)
+	}
+	if s := a.do("POST", "/brews", `{"coffeeId":1,"method":"V60","ratio":16,"title":"`+strings.Repeat("x", 81)+`"}`, nil); s != 400 {
+		t.Errorf("long title: %d", s)
+	}
+}
