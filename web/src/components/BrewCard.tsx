@@ -10,6 +10,7 @@ export function BrewCard({ brew, showCoffee = false, showUser = true }: { brew: 
   const { data: me } = useQuery(meQuery)
   const unit = me?.tempUnit ?? 'C'
   const timeDiff = brew.actualTimeS != null && brew.targetTimeS != null ? brew.actualTimeS - brew.targetTimeS : null
+  const grind = [brew.grindSetting || '—', brew.grinderLabel && `on ${brew.grinderLabel}`, brew.burrset && `with ${brew.burrset}`].filter(Boolean).join(' ')
   return (
     <article className="card p-4">
       <header className="flex items-start justify-between gap-3">
@@ -81,13 +82,13 @@ export function BrewCard({ brew, showCoffee = false, showUser = true }: { brew: 
         </div>
         <div className="col-span-3 min-w-0">
           <dt className="eyebrow">Grind</dt>
-          <dd className="truncate" title={[brew.grinderLabel, brew.burrset, brew.grindSetting].filter(Boolean).join(' · ')}>
+          <dd className="truncate" title={grind}>
             {brew.grindSetting || '—'}
             {brew.grinderLabel && <span className="text-ink-3"> on {brew.grinderLabel}</span>}
+            {brew.burrset && <span className="text-ink-3"> with {brew.burrset}</span>}
           </dd>
         </div>
       </dl>
-      {brew.burrset && <p className="mt-2 text-xs text-ink-3">Burrs: {brew.burrset}</p>}
       <FlavorChips flavors={brew.descriptors ?? []} className="mt-3" />
       {brew.notes && <p className="mt-3 border-t border-line pt-3 text-sm whitespace-pre-wrap text-ink-2">{brew.notes}</p>}
     </article>
