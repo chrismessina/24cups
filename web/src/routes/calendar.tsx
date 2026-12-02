@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Eye, EyeOff, Heart, Star } from 'lucide-react'
@@ -84,8 +84,10 @@ function SealedDoor({
   const { on, peek: peeked, loading, toggle } = usePeek(c.id)
   // Today's name and origin come with the calendar; other doors need a peek.
   const peek = c.preview ?? peeked
-  // Signed in, today's door opens right here; other doors go to their page.
-  const opensHere = today && !anon
+  // Signed in, clicking a door opens it and goes to its (blind) page. Future
+  // doors just go to their page, so a stray click can't spoil one early.
+  const opensHere = !anon && !future
+  const navigate = useNavigate()
   const open = useApiMutation(() => api(`/coffees/${c.id}/open`, { method: 'POST' }), coffeeKeys)
   const hint = anon
     ? today
@@ -97,9 +99,7 @@ function SealedDoor({
         : open.error
           ? 'Couldn’t open, try again'
           : 'Open door →'
-      : future
-        ? null
-        : 'Open door →'
+      : null
   return (
     <div
       className={clsx(
@@ -113,7 +113,7 @@ function SealedDoor({
         <button
           type="button"
           className="absolute inset-0 cursor-pointer"
-          onClick={() => open.mutate()}
+          onClick={() => open.mutate(undefined, { onSuccess: () => navigate({ to: '/coffee/$coffeeId', params: { coffeeId: c.id } }) })}
           disabled={open.isPending}
           aria-label={`Open door ${c.day}`}
         />

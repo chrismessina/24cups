@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowLeft, ChevronRight, DoorOpen, Eye, EyeOff, Heart, Plus, Undo2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, DoorOpen, Eye, EyeOff, Heart, Lock, Plus, Undo2 } from 'lucide-react'
 import { api, coffeeBrewsQuery, coffeeKeys, coffeeQuery, coffeesQuery, groupCoffeeQuery, useApiMutation, type CoffeeDetail } from '../api'
 import { BrewCard } from '../components/BrewCard'
-import { Blossom, Empty, ErrorText, Spinner, Stars, TastingNotes } from '../components/ui'
+import { Empty, ErrorText, Spinner, Stars, TastingNotes } from '../components/ui'
 import { formatRating, plural } from '../lib/format'
 import { StatRow } from './calendar'
 import { useAnonSpoilers, useCoffeeView, useToday, useTodayPeek } from '../lib/anon'
@@ -221,77 +221,63 @@ export function CoffeePage() {
   const calendar = <MiniCalendar coffees={all} currentId={c.id} />
 
   if (!c.opened) {
+    // Same layout as an opened coffee, minus anything that needs the door open.
+    const note = anon
+      ? today === c.day
+        ? 'Hidden today so members who haven’t opened it yet aren’t spoiled. Peek, or turn on spoilers.'
+        : `Opens on December ${c.day}.`
+      : shown
+        ? c.preview
+          ? 'Today’s coffee. Open the door for the details.'
+          : 'Just a peek: the door stays sealed.'
+        : 'Still sealed. Opening reveals the coffee; you don’t have to log a brew.'
     return (
       <>
         {nav}
         <div className="grid gap-6 lg:grid-cols-[1fr_340px] lg:gap-10">
-        <div className="mx-auto max-w-md text-center">
-          <div className="relative mx-auto flex aspect-[4/5] w-56 flex-col items-center justify-center rounded-3xl bg-door text-door-ink shadow-xl">
-            <span className="pointer-events-none absolute inset-3 rounded-2xl border border-door-ink/25" />
-            <Blossom size={22} className="mb-2 opacity-70" />
-            <span className="display !text-door-ink text-[7rem]">{String(c.day).padStart(2, '0')}</span>
-          </div>
-          <div className="mt-6 flex justify-center">
-            {anonToday ? (
-              <PeekButton on={false} onToggle={() => setTodayPeek(true)} className="border-line text-ink-2 hover:text-ink" />
-            ) : (
-              !c.preview && (
-                <PeekButton on={peek.on} loading={peek.loading} onToggle={peek.toggle} className="border-line text-ink-2 hover:text-ink" />
-              )
-            )}
-          </div>
-          {shown && (
-            <div className="mt-4">
-              {shown.origin && <p className="eyebrow mb-1">{shown.origin}</p>}
-              <p className="display text-4xl">{shown.name}</p>
-              <p className="mt-1 text-xs text-ink-3">
-                {anonToday
-                  ? 'Peek to see notes, ratings and brews.'
-                  : c.preview
-                    ? 'Today’s coffee. Open the door for notes and scores.'
-                    : 'Just a peek: the door stays sealed.'}
-              </p>
-            </div>
-          )}
-          <h1 className="display mt-8 text-3xl">Still sealed</h1>
-          {anon ? (
-            <>
-              {today === c.day ? (
-                <p className="mt-2 text-ink-2">
-                  Today’s door shows just its name so members who haven’t opened it yet aren’t spoiled. Peek to see this one, or
-                  switch on spoilers to see everything.
-                </p>
+          <div className="min-w-0">
+            <p className="eyebrow mb-2">
+              Day {c.day}
+              {shown?.origin && ` · ${shown.origin}`}
+            </p>
+            <h1 className="display text-5xl sm:text-6xl">{shown?.name ?? `Door ${c.day}`}</h1>
+            <p className="mt-4 flex max-w-prose items-start gap-1.5 text-sm text-ink-2">
+              <Lock size={14} className="mt-0.5 shrink-0 text-ink-3" /> {note}
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              {anon ? (
+                <>
+                  <Link to="/register" search={{ redirect: `/coffee/${c.id}` }} className="btn btn-accent">
+                    Join to log &amp; rate
+                  </Link>
+                  {today === c.day && (
+                    <button className="btn btn-ghost" onClick={() => setSpoilers(true)}>
+                      <Eye size={16} /> Turn on spoilers
+                    </button>
+                  )}
+                </>
               ) : (
-                <p className="mt-2 text-ink-2">Door {c.day} opens on December {c.day}. Join to log your brews and rate the lineup.</p>
+                <button className="btn btn-accent" onClick={() => open.mutate()} disabled={open.isPending}>
+                  <DoorOpen size={18} /> Open door {c.day}
+                </button>
               )}
-              <div className="mt-6 flex flex-wrap justify-center gap-2">
-                {today === c.day && (
-                  <button className="btn btn-ghost" onClick={() => setSpoilers(true)}>
-                    <Eye size={16} /> Turn on spoilers
-                  </button>
-                )}
-                <Link to="/register" search={{ redirect: `/coffee/${c.id}` }} className="btn btn-accent">
-                  Join to log &amp; rate
-                </Link>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="mt-2 text-ink-2">Opening reveals the coffee. You don’t have to log a brew to open it.</p>
-              <button className="btn btn-accent mt-6" onClick={() => open.mutate()} disabled={open.isPending}>
-                <DoorOpen size={18} /> Open door {c.day}
-              </button>
-            </>
-          )}
-          <ErrorText error={open.error} />
-          {c.stats && (
-            <div className="card mt-8 p-4 text-left">
-              <p className="eyebrow mb-2">Community (spoilers on)</p>
-              <StatRow stats={c.stats} />
+              {anonToday ? (
+                <PeekButton on={false} onToggle={() => setTodayPeek(true)} className="border-line text-ink-2 hover:text-ink" />
+              ) : (
+                !c.preview && <PeekButton on={peek.on} loading={peek.loading} onToggle={peek.toggle} className="border-line text-ink-2 hover:text-ink" />
+              )}
             </div>
-          )}
-        </div>
-        <aside className="hidden lg:block lg:self-start">{calendar}</aside>
+            <ErrorText error={open.error} />
+          </div>
+          <aside className="space-y-4 lg:self-start">
+            {c.stats && (
+              <section className="card p-5">
+                <p className="eyebrow mb-2">Community</p>
+                <StatRow stats={c.stats} />
+              </section>
+            )}
+            {calendar}
+          </aside>
         </div>
       </>
     )
