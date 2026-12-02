@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowLeft, ChevronLeft, ChevronRight, DoorOpen, Eye, EyeOff, Heart, Plus, Undo2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, DoorOpen, Eye, EyeOff, Heart, Plus, Undo2 } from 'lucide-react'
 import { api, coffeeBrewsQuery, coffeeKeys, coffeeQuery, coffeesQuery, groupCoffeeQuery, useApiMutation, type CoffeeDetail } from '../api'
 import { BrewCard } from '../components/BrewCard'
 import { Blossom, Empty, ErrorText, Spinner, Stars, TastingNotes } from '../components/ui'
@@ -12,6 +12,7 @@ import { useAnonSpoilers, useCoffeeView, useToday, useTodayPeek } from '../lib/a
 import { PeekButton, usePeek } from '../components/Peek'
 import { FlavorPanel } from '../components/Flavors'
 import { ExportMenu } from '../components/ExportMenu'
+import { MiniCalendar, useDayNav } from '../components/DayNav'
 
 const route = getRouteApi('/public/coffee/$coffeeId')
 
@@ -194,6 +195,7 @@ export function CoffeePage() {
   const shown = c?.preview ?? peek.peek
   const { data: all } = useQuery({ ...coffeesQuery(view), enabled: ready })
   const { data: brews } = useQuery({ ...coffeeBrewsQuery(coffeeId, pageView), enabled: ready && !!c?.revealed })
+  useDayNav(all, coffeeId)
 
   const open = useApiMutation(() => api(`/coffees/${coffeeId}/open`, { method: 'POST' }), coffeeKeys)
   const unopen = useApiMutation(() => api(`/coffees/${coffeeId}/open`, { method: 'DELETE' }), coffeeKeys)
@@ -206,36 +208,23 @@ export function CoffeePage() {
   if (isPending) return <Spinner />
   if (error) return <ErrorText error={error} />
 
-  const idx = all?.findIndex((x) => x.id === c.id) ?? -1
-  const prev = idx > 0 ? all![idx - 1] : null
-  const next = all && idx >= 0 && idx < all.length - 1 ? all[idx + 1] : null
   const mine = brews?.filter((b) => b.mine) ?? []
   const others = brews?.filter((b) => !b.mine) ?? []
 
   const nav = (
-    <div className="mb-6 flex items-center justify-between">
+    <div className="mb-6">
       <Link to="/" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink">
         <ArrowLeft size={16} /> Calendar
       </Link>
-      <div className="flex gap-1">
-        {prev && (
-          <Link to="/coffee/$coffeeId" params={{ coffeeId: prev.id }} className="btn btn-ghost !px-2.5 !py-1.5" aria-label={`Day ${prev.day}`}>
-            <ChevronLeft size={16} /> {prev.day}
-          </Link>
-        )}
-        {next && (
-          <Link to="/coffee/$coffeeId" params={{ coffeeId: next.id }} className="btn btn-ghost !px-2.5 !py-1.5" aria-label={`Day ${next.day}`}>
-            {next.day} <ChevronRight size={16} />
-          </Link>
-        )}
-      </div>
     </div>
   )
+  const calendar = <MiniCalendar coffees={all} currentId={c.id} />
 
   if (!c.opened) {
     return (
       <>
         {nav}
+        <div className="grid gap-6 lg:grid-cols-[1fr_340px] lg:gap-10">
         <div className="mx-auto max-w-md text-center">
           <div className="relative mx-auto flex aspect-[4/5] w-56 flex-col items-center justify-center rounded-3xl bg-door text-door-ink shadow-xl">
             <span className="pointer-events-none absolute inset-3 rounded-2xl border border-door-ink/25" />
@@ -301,6 +290,8 @@ export function CoffeePage() {
               <StatRow stats={c.stats} />
             </div>
           )}
+        </div>
+        <aside className="hidden lg:block lg:self-start">{calendar}</aside>
         </div>
       </>
     )
@@ -427,6 +418,7 @@ export function CoffeePage() {
             </button>
           )}
           <ErrorText error={unopen.error ?? fav.error ?? reveal.error} />
+          {calendar}
         </aside>
       </div>
     </>

@@ -1,11 +1,12 @@
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ChevronLeft, ChevronRight, Coffee, EyeOff, Plus } from 'lucide-react'
+import { ArrowLeft, Coffee, EyeOff, Plus } from 'lucide-react'
 import { api, coffeeKeys, coffeesQuery, groupCoffeeQuery, useApiMutation } from '../api'
 import { BrewCard } from '../components/BrewCard'
 import { FlavorPanel } from '../components/Flavors'
 import { Empty, ErrorText, Spinner, TastingNotes } from '../components/ui'
 import { BlindPanel, StatsPanel } from './coffee'
+import { MiniCalendar, useDayNav } from '../components/DayNav'
 
 const route = getRouteApi('/app/groups/$groupId/coffee/$coffeeId')
 
@@ -15,43 +16,19 @@ export function GroupCoffeePage() {
   const { data, isPending, error } = useQuery(groupCoffeeQuery(groupId, coffeeId))
   const { data: all } = useQuery(coffeesQuery())
   const reveal = useApiMutation(() => api(`/coffees/${coffeeId}/reveal`, { method: 'POST' }), coffeeKeys)
+  useDayNav(all, coffeeId, { groupId })
 
   if (isPending) return <Spinner />
   if (error) return <ErrorText error={error} />
 
   const { group: g, coffee: c, brews } = data
-  const idx = all?.findIndex((x) => x.id === c.id) ?? -1
-  const prev = idx > 0 ? all![idx - 1] : null
-  const next = all && idx >= 0 && idx < all.length - 1 ? all[idx + 1] : null
 
   return (
     <>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6">
         <Link to="/groups/$groupId" params={{ groupId }} className="inline-flex items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink">
           <ArrowLeft size={16} /> {g.name}
         </Link>
-        <div className="flex gap-1">
-          {prev && (
-            <Link
-              to="/groups/$groupId/coffee/$coffeeId"
-              params={{ groupId, coffeeId: prev.id }}
-              className="btn btn-ghost !px-2.5 !py-1.5"
-              aria-label={`Day ${prev.day}`}
-            >
-              <ChevronLeft size={16} /> {prev.day}
-            </Link>
-          )}
-          {next && (
-            <Link
-              to="/groups/$groupId/coffee/$coffeeId"
-              params={{ groupId, coffeeId: next.id }}
-              className="btn btn-ghost !px-2.5 !py-1.5"
-              aria-label={`Day ${next.day}`}
-            >
-              {next.day} <ChevronRight size={16} />
-            </Link>
-          )}
-        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px] lg:gap-10">
@@ -109,6 +86,7 @@ export function GroupCoffeePage() {
             <BlindPanel c={c} onReveal={() => reveal.mutate()} pending={reveal.isPending} />
           ) : null}
           <ErrorText error={reveal.error} />
+          <MiniCalendar coffees={all} currentId={c.id} groupId={groupId} />
         </aside>
       </div>
     </>
