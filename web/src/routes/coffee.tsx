@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowLeft, ChevronRight, DoorOpen, Eye, EyeOff, Heart, Lock, Plus, Undo2 } from 'lucide-react'
-import { api, coffeeBrewsQuery, coffeeKeys, coffeeQuery, coffeesQuery, groupCoffeeQuery, useApiMutation, type CoffeeDetail } from '../api'
+import { ArrowLeft, DoorOpen, Eye, EyeOff, Heart, Lock, Plus, Undo2 } from 'lucide-react'
+import { api, coffeeBrewsQuery, coffeeKeys, coffeeQuery, coffeesQuery, useApiMutation, type CoffeeDetail } from '../api'
 import { BrewCard } from '../components/BrewCard'
 import { Empty, ErrorText, Spinner, Stars, TastingNotes } from '../components/ui'
 import { formatRating, plural } from '../lib/format'
@@ -121,62 +120,6 @@ export function StatsPanel({ c, title = 'Community' }: { c: CoffeeDetail; title?
         </div>
       )}
     </section>
-  )
-}
-
-const AUDIENCE_KEY = '24cups.audience'
-
-/**
- * The revealed sidebar: community stats and flavors, switchable to just one
- * of the viewer's groups. The choice carries over between coffees.
- */
-function CommunityPanels({ c }: { c: CoffeeDetail }) {
-  const groups = c.groupStats ?? []
-  const [groupId, setGroupId] = useState<number | null>(() => Number(localStorage.getItem(AUDIENCE_KEY)) || null)
-  useEffect(() => {
-    if (groupId) localStorage.setItem(AUDIENCE_KEY, String(groupId))
-    else localStorage.removeItem(AUDIENCE_KEY)
-  }, [groupId])
-  const sel = groups.find((g) => g.groupId === groupId)
-  const { data, error } = useQuery({ ...groupCoffeeQuery(sel?.groupId ?? 0, c.id), enabled: !!sel })
-
-  return (
-    <>
-      {groups.length > 0 && (
-        <div className={clsx('seg max-w-full flex-wrap', groups.length > 2 && '!rounded-2xl')} role="group" aria-label="Whose ratings to show">
-          <button aria-pressed={!sel} onClick={() => setGroupId(null)}>
-            Everyone
-          </button>
-          {groups.map((g) => (
-            <button key={g.groupId} aria-pressed={sel?.groupId === g.groupId} onClick={() => setGroupId(g.groupId)}>
-              {g.groupName}
-            </button>
-          ))}
-        </div>
-      )}
-      {!sel ? (
-        <>
-          <StatsPanel c={c} />
-          {c.flavors && <FlavorPanel flavors={c.flavors} />}
-        </>
-      ) : error ? (
-        <ErrorText error={error} />
-      ) : !data ? (
-        <Spinner />
-      ) : (
-        <>
-          <StatsPanel c={data.coffee} title={sel.groupName} />
-          {data.coffee.flavors && <FlavorPanel flavors={data.coffee.flavors} title={`What ${sel.groupName} tastes`} />}
-          <Link
-            to="/groups/$groupId/coffee/$coffeeId"
-            params={{ groupId: sel.groupId, coffeeId: c.id }}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-ink-2 hover:text-ink"
-          >
-            {sel.groupName}’s brews <ChevronRight size={14} />
-          </Link>
-        </>
-      )}
-    </>
   )
 }
 
@@ -394,7 +337,10 @@ export function CoffeePage() {
 
         <aside className="space-y-4 lg:self-start">
           {c.revealed ? (
-            <CommunityPanels c={c} />
+            <>
+              <StatsPanel c={c} />
+              {c.flavors && <FlavorPanel flavors={c.flavors} />}
+            </>
           ) : (
             <BlindPanel c={c} onReveal={() => reveal.mutate()} pending={reveal.isPending} />
           )}

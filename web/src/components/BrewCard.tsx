@@ -10,7 +10,6 @@ export function BrewCard({ brew, showCoffee = false, showUser = true }: { brew: 
   const { data: me } = useQuery(meQuery)
   const unit = me?.tempUnit ?? 'C'
   const timeDiff = brew.actualTimeS != null && brew.targetTimeS != null ? brew.actualTimeS - brew.targetTimeS : null
-  const grind = [brew.grindSetting || '—', brew.grinderLabel && `on ${brew.grinderLabel}`, brew.burrset && `with ${brew.burrset}`].filter(Boolean).join(' ')
   return (
     <article className="card p-4">
       <header className="flex items-start justify-between gap-3">
@@ -82,7 +81,7 @@ export function BrewCard({ brew, showCoffee = false, showUser = true }: { brew: 
         </div>
         <div className="col-span-3 min-w-0">
           <dt className="eyebrow">Grind</dt>
-          <dd className="truncate" title={grind}>
+          <dd className="break-words">
             {brew.grindSetting || '—'}
             {brew.grinderLabel && <span className="text-ink-3"> on {brew.grinderLabel}</span>}
             {brew.burrset && <span className="text-ink-3"> with {brew.burrset}</span>}
