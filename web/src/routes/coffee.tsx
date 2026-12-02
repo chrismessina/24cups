@@ -99,21 +99,19 @@ export function StatsPanel({ c, title = 'Community' }: { c: CoffeeDetail; title?
       {!!c.groupStats?.length && (
         <div className="mt-5 border-t border-line pt-4">
           <p className="eyebrow mb-2">Your groups</p>
-          <ul className="space-y-2">
+          <ul className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-1.5 gap-y-2 text-sm">
             {c.groupStats.map((g) => (
-              <li key={g.groupId} className="flex items-center justify-between gap-2 text-sm">
+              <li key={g.groupId} className="col-span-4 grid grid-cols-subgrid items-center">
                 <Link
                   to="/groups/$groupId/coffee/$coffeeId"
                   params={{ groupId: g.groupId, coffeeId: c.id }}
-                  className="truncate font-medium hover:underline"
+                  className="mr-1 truncate font-medium hover:underline"
                 >
                   {g.groupName}
                 </Link>
-                <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
-                  <Stars value={g.avgRating} size={12} />
-                  <span className="w-8 text-right font-semibold">{formatRating(g.avgRating)}</span>
-                  <span className="text-xs text-ink-3">({g.ratingCount})</span>
-                </span>
+                <Stars value={g.avgRating} size={12} />
+                <span className="text-right font-semibold tabular-nums">{formatRating(g.avgRating)}</span>
+                <span className="text-xs text-ink-3 tabular-nums">({g.ratingCount})</span>
               </li>
             ))}
           </ul>
