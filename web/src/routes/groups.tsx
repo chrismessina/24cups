@@ -3,6 +3,7 @@ import { Link, getRouteApi, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ArrowLeft, Check, Copy, Crown, EyeOff, Globe, Lock, Pencil, RefreshCw, UserMinus, Users } from 'lucide-react'
+import { useEscapeTo } from '../lib/shortcuts'
 import { api, discoverGroupsQuery, groupQuery, meQuery, myGroupsQuery, useApiMutation, type Group, type GroupDetail } from '../api'
 import { BrewCard } from '../components/BrewCard'
 import { Empty, ErrorText, Field, PageHeader, Spinner, Stars, Toggle } from '../components/ui'
@@ -190,6 +191,7 @@ function GroupNameForm({ g, current, profileName, onDone }: { g: GroupDetail; cu
 export function GroupPage() {
   const { groupId } = groupRoute.useParams()
   const navigate = useNavigate()
+  useEscapeTo({ to: '/groups' })
   const { data: me } = useQuery(meQuery)
   const { data: g, isPending, error } = useQuery(groupQuery(groupId))
   const join = useApiMutation(() => api(`/groups/${groupId}/join`, { method: 'POST' }), [['groups']])

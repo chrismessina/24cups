@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import clsx from 'clsx'
 import type { Coffee } from '../api'
 import { useToday } from '../lib/anon'
+import { fieldOf, ignoreKey, overlayOpen } from '../lib/shortcuts'
 
 /** Where a day links to: the coffee page, or one group's view of it. */
 type Target = { groupId?: number }
@@ -13,10 +14,6 @@ function useGo({ groupId }: Target) {
     groupId != null
       ? navigate({ to: '/groups/$groupId/coffee/$coffeeId', params: { groupId, coffeeId: c.id } })
       : navigate({ to: '/coffee/$coffeeId', params: { coffeeId: c.id } })
-}
-
-function typing(el: EventTarget | null) {
-  return el instanceof HTMLElement && (el.isContentEditable || !!el.closest('input, textarea, select, [role="slider"], [role="menu"]'))
 }
 
 /**
@@ -38,7 +35,7 @@ export function useDayNav(coffees: Coffee[] | undefined, currentId: number, targ
       if (c) latest.current.go(c)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented || typing(e.target)) return
+      if (e.shiftKey || ignoreKey(e)) return
       if (e.key === 'j') step('next')
       else if (e.key === 'k') step('prev')
     }
@@ -47,7 +44,7 @@ export function useDayNav(coffees: Coffee[] | undefined, currentId: number, targ
     const onStart = (e: TouchEvent) => {
       const t = e.touches[0]
       start =
-        e.touches.length === 1 && !typing(e.target) && !(e.target as Element).closest?.('[data-no-swipe]')
+        e.touches.length === 1 && !fieldOf(e.target) && !overlayOpen() && !(e.target as Element).closest?.('[data-no-swipe]')
           ? { x: t.clientX, y: t.clientY, t: e.timeStamp }
           : null
     }
@@ -102,12 +99,7 @@ export function MiniCalendar({
 
   return (
     <nav className={clsx('card hidden p-4 lg:block', className)} aria-label="Jump to a day">
-      <div className="mb-2 flex items-baseline justify-between">
-        <p className="eyebrow">December {year}</p>
-        <p className="text-[0.65rem] text-ink-3" title="Keyboard shortcuts">
-          <kbd className="font-sans">k</kbd> / <kbd className="font-sans">j</kbd>
-        </p>
-      </div>
+      <p className="eyebrow mb-2">December {year}</p>
       <div className="grid grid-cols-7 gap-y-0.5 text-center text-xs tabular-nums">
         {WEEKDAYS.map((w, i) => (
           <span key={i} className="pb-1 text-[0.65rem] font-semibold text-ink-3" aria-hidden>

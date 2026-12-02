@@ -1,4 +1,5 @@
-import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, Coffee, DoorOpen, Eye, EyeOff, LogOut, Trophy, User as UserIcon, Users, type LucideIcon } from 'lucide-react'
@@ -7,6 +8,8 @@ import { useLiveUpdates } from '../lib/live'
 import { useLogout } from '../lib/logout'
 import { useAnonSpoilers, useCoffeeView, useToday } from '../lib/anon'
 import { ONYX_URL, STATUS_URL } from '../lib/links'
+import { escapeTarget, fieldOf, ignoreKey, overlayOpen } from '../lib/shortcuts'
+import { ShortcutsDialog } from './Shortcuts'
 
 const nav = [
   { to: '/', label: 'Calendar', icon: CalendarDays },
@@ -92,11 +95,40 @@ function AnonNav() {
   )
 }
 
+/**
+ * Site-wide keys: ? shows the shortcuts; Esc leaves a focused field, then
+ * closes the page (to wherever it registered with useEscapeTo, else the
+ * calendar). Dialogs and menus handle their own Esc.
+ */
+function useGlobalKeys(showShortcuts: () => void) {
+  const navigate = useNavigate()
+  const router = useRouter()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (e.defaultPrevented || overlayOpen()) return
+        const field = fieldOf(e.target)
+        if (field) return field.blur()
+        const t = escapeTarget() ?? { to: '/' }
+        if (t.to === '/' && router.state.location.pathname === '/') return
+        navigate(t as never)
+      } else if (e.key === '?' && !ignoreKey(e)) {
+        e.preventDefault()
+        showShortcuts()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [navigate, router, showShortcuts])
+}
+
 export function Layout() {
   const { data: me } = useQuery(meQuery)
   useLiveUpdates(!!me)
   const logout = useLogout()
   const items = useNavItems(!!me)
+  const [shortcuts, setShortcuts] = useState(false)
+  useGlobalKeys(useCallback(() => setShortcuts(true), []))
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -141,8 +173,15 @@ export function Layout() {
           <a href={STATUS_URL} target="_blank" rel="noopener noreferrer" className="underline decoration-gold underline-offset-2 hover:text-ink">
             Service status
           </a>
+          <span className="hidden md:inline">
+            {' · '}
+            <button type="button" onClick={() => setShortcuts(true)} className="underline decoration-gold underline-offset-2 hover:text-ink">
+              Keyboard shortcuts
+            </button>
+          </span>
         </div>
       </footer>
+      {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
 
       {me && (
         <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-gold/40 bg-paper/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">

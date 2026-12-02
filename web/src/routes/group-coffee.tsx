@@ -7,6 +7,7 @@ import { FlavorPanel } from '../components/Flavors'
 import { Empty, ErrorText, Spinner, TastingNotes } from '../components/ui'
 import { BlindPanel, StatsPanel } from './coffee'
 import { MiniCalendar, useDayNav } from '../components/DayNav'
+import { useEscapeTo } from '../lib/shortcuts'
 
 const route = getRouteApi('/app/groups/$groupId/coffee/$coffeeId')
 
@@ -17,6 +18,7 @@ export function GroupCoffeePage() {
   const { data: all } = useQuery(coffeesQuery())
   const reveal = useApiMutation(() => api(`/coffees/${coffeeId}/reveal`, { method: 'POST' }), coffeeKeys)
   useDayNav(all, coffeeId, { groupId })
+  useEscapeTo({ to: '/groups/$groupId', params: { groupId } })
 
   if (isPending) return <Spinner />
   if (error) return <ErrorText error={error} />

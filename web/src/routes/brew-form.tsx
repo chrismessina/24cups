@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link, getRouteApi, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Trash2 } from 'lucide-react'
+import { useEscapeTo } from '../lib/shortcuts'
 import {
   api,
   brewQuery,
@@ -77,6 +78,8 @@ function BrewForm({ initial, brewId }: { initial: Draft; brewId?: number }) {
   const { data: grinders } = useQuery(grindersQuery)
   const { data: catalog } = useQuery(catalogQuery)
   const [d, setD] = useState<Draft>(initial)
+  // Esc goes back to the coffee being brewed, or the calendar if none is picked yet.
+  useEscapeTo(d.coffeeId ? { to: '/coffee/$coffeeId', params: { coffeeId: d.coffeeId } } : { to: '/' })
   // Bumped when a preset is applied so the uncontrolled-text inputs re-read their values.
   const [presetKey, setPresetKey] = useState(0)
   const unit = me?.tempUnit ?? 'C'
