@@ -133,4 +133,10 @@ to get right:
   over plain HTTP/1.1, browsers allow only about 6 connections per site, and
   each open tab holds one.
 
+The server sends a strict `Content-Security-Policy`: scripts only from the site
+itself and Cloudflare Turnstile, plus inline scripts in `index.html` allowed
+by hash (computed at startup from the build). Anything a proxy or CDN injects,
+such as Cloudflare Web Analytics, Rocket Loader or email obfuscation, gets
+blocked, so leave those off or add their origins in `internal/app/csp.go`.
+
 All settings are listed in [configuration.md](configuration.md).

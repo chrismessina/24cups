@@ -37,6 +37,7 @@ type Server struct {
 	turnstile     *TurnstileConfig
 	wa            *webauthn.WebAuthn // nil when passkeys are off
 	ceremonies    *ceremonies
+	csp           string
 }
 
 // Options configures a Server.
@@ -79,7 +80,7 @@ func NewServer(db, rdb *sql.DB, opts Options) (*Server, error) {
 		mux: http.NewServeMux(), events: newBroker(opts.Limits),
 		guards: newGuards(opts.Limits), ipHeader: http.CanonicalHeaderKey(opts.ClientIPHeader),
 		calendarYear: opts.CalendarYear, devDay: opts.DevDay, now: opts.Now, turnstile: &opts.Turnstile,
-		wa: wa, ceremonies: newCeremonies(),
+		wa: wa, ceremonies: newCeremonies(), csp: buildCSP(opts.Web),
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -123,6 +124,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("Content-Security-Policy", s.csp)
 	if strings.HasPrefix(r.URL.Path, "/api/") {
 		if ok, wait := s.guards.ip.allow(s.clientIP(r)); !ok {
 			s.h(func(w http.ResponseWriter, r *http.Request) error {
@@ -411,9 +413,10 @@ func noContent(w http.ResponseWriter) error {
 	return nil
 }
 
-// trimMax trims whitespace and rejects strings longer than max runes.
+// trimMax cleans v (see cleanText), trims whitespace and rejects strings
+// longer than max runes.
 func trimMax(field, v string, max int) (string, error) {
-	v = strings.TrimSpace(v)
+	v = strings.TrimSpace(cleanText(v))
 	if len([]rune(v)) > max {
 		return "", errf(http.StatusBadRequest, "%s must be at most %d characters", field, max)
 	}
