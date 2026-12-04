@@ -255,21 +255,72 @@ ALTER TABLE users ADD COLUMN default_visibility TEXT NOT NULL DEFAULT 'public' C
 	`
 ALTER TABLE brews ADD COLUMN title TEXT NOT NULL DEFAULT '';
 `,
+	// v10: partial presets. Every recipe field is optional, so ratio becomes
+	// nullable (method already allows ''). SQLite can't drop NOT NULL, so
+	// rebuild the table; migrate runs with foreign keys off so dropping the
+	// old table doesn't null out brews.recipe_id.
+	`
+CREATE TABLE recipes_new (
+	id            INTEGER PRIMARY KEY,
+	user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	name          TEXT NOT NULL,
+	method        TEXT NOT NULL DEFAULT '',
+	dose_g        REAL,
+	ratio         REAL,
+	temp_c        REAL,
+	target_time_s INTEGER,
+	notes         TEXT NOT NULL DEFAULT '',
+	created_at    TEXT NOT NULL
+);
+INSERT INTO recipes_new SELECT id, user_id, name, method, dose_g, ratio, temp_c, target_time_s, notes, created_at FROM recipes;
+DROP TABLE recipes;
+ALTER TABLE recipes_new RENAME TO recipes;
+CREATE INDEX recipes_user ON recipes(user_id);
+`,
 }
 
 func migrate(db *sql.DB) error {
-	var version int
-	if err := db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil {
+	ctx := context.Background()
+	// Pin one connection: PRAGMA foreign_keys is per-connection and can't be
+	// changed inside a transaction. Table rebuilds (drop + rename) need it off,
+	// or dropping a parent table fires ON DELETE actions on its children.
+	conn, err := db.Conn(ctx)
+	if err != nil {
 		return err
 	}
+	defer conn.Close()
+	var version int
+	if err := conn.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&version); err != nil {
+		return err
+	}
+	if version >= len(migrations) {
+		return nil
+	}
+	if _, err := conn.ExecContext(ctx, `PRAGMA foreign_keys = OFF`); err != nil {
+		return err
+	}
+	defer conn.ExecContext(ctx, `PRAGMA foreign_keys = ON`)
 	for i := version; i < len(migrations); i++ {
-		tx, err := db.Begin()
+		tx, err := conn.BeginTx(ctx, nil)
 		if err != nil {
 			return err
 		}
 		if _, err := tx.Exec(migrations[i]); err != nil {
 			tx.Rollback()
 			return fmt.Errorf("migration %d: %w", i+1, err)
+		}
+		// With enforcement off, check by hand that the migration left no
+		// dangling references.
+		rows, err := tx.Query(`PRAGMA foreign_key_check`)
+		if err != nil {
+			tx.Rollback()
+			return err
+		}
+		bad := rows.Next()
+		rows.Close()
+		if bad {
+			tx.Rollback()
+			return fmt.Errorf("migration %d: foreign key check failed", i+1)
 		}
 		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
 			tx.Rollback()

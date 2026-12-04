@@ -1,4 +1,4 @@
-import type { RecipeFields } from '../api'
+import type { Recipe, RecipeFields } from '../api'
 
 /** Seconds → m:ss */
 export function formatTime(s: number | null | undefined): string {
@@ -40,6 +40,17 @@ export function formatRatio(r: RecipeFields): string {
     const out = round(r.doseG * r.ratio, 0)
     parts.push(`${round(r.doseG, 1)}g → ${out}${r.method === 'Espresso' ? 'g' : 'mL'}`)
   }
+  return parts.join(' · ')
+}
+
+// One-line summary of a preset, listing only the fields it sets.
+export function formatPreset(r: Recipe, unit: 'C' | 'F'): string {
+  const parts: string[] = []
+  if (r.method) parts.push(r.method)
+  if (r.ratio != null) parts.push(formatRatio({ ...r, ratio: r.ratio }))
+  else if (r.doseG != null) parts.push(`${round(r.doseG, 1)}g in`)
+  if (r.tempC != null) parts.push(formatTemp(r.tempC, unit))
+  if (r.targetTimeS != null) parts.push(formatTime(r.targetTimeS))
   return parts.join(' · ')
 }
 

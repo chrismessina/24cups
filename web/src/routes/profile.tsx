@@ -20,7 +20,7 @@ import {
   type Visibility,
 } from '../api'
 import { ErrorText, Field, PageHeader, RatioInput, Segmented, Spinner, SuggestInput, TempInput, TimeInput } from '../components/ui'
-import { formatDate, formatRatio, formatTemp, formatTime, plural } from '../lib/format'
+import { formatDate, formatPreset, plural } from '../lib/format'
 import { RecoveryCodes } from '../components/RecoveryCodes'
 import { addPasskey, defaultPasskeyName, passkeysUsableHere } from '../lib/passkeys'
 import { useThemePref, type ThemePref } from '../lib/theme'
@@ -308,13 +308,14 @@ function SignInSecurity({ me }: { me: User }) {
 
 // ---------- recipes ----------
 
-type RecipeDraft = Omit<Recipe, 'id' | 'ratio'> & { ratio: number | null }
+type RecipeDraft = Omit<Recipe, 'id'>
 const blankRecipe: RecipeDraft = { name: '', method: '', doseG: null, ratio: null, tempC: null, targetTimeS: null, notes: '' }
 
 function RecipeForm({ initial, id, onDone, unit }: { initial: RecipeDraft; id?: number; onDone: () => void; unit: 'C' | 'F' }) {
   const { data: catalog } = useQuery(catalogQuery)
   const [d, setD] = useState(initial)
   const set = (p: Partial<RecipeDraft>) => setD((x) => ({ ...x, ...p }))
+  const empty = !d.method.trim() && d.doseG == null && d.ratio == null && d.tempC == null && d.targetTimeS == null
   const save = useApiMutation(
     (body: object) => (id ? api(`/recipes/${id}`, { method: 'PUT', json: body }) : api('/recipes', { method: 'POST', json: body })),
     [['recipes']],
@@ -332,7 +333,7 @@ function RecipeForm({ initial, id, onDone, unit }: { initial: RecipeDraft; id?: 
           <input className="input" value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="Morning V60" required maxLength={80} />
         </Field>
         <Field label="Equipment">
-          <SuggestInput id="recipe-methods" value={d.method} onChange={(method) => set({ method })} options={catalog?.methods ?? []} placeholder="V60" required />
+          <SuggestInput id="recipe-methods" value={d.method} onChange={(method) => set({ method })} options={catalog?.methods ?? []} placeholder="V60" />
         </Field>
       </div>
       <RatioInput doseG={d.doseG} ratio={d.ratio} method={d.method} onChange={(v) => set(v)} />
@@ -344,12 +345,13 @@ function RecipeForm({ initial, id, onDone, unit }: { initial: RecipeDraft; id?: 
           <TimeInput seconds={d.targetTimeS} onChange={(targetTimeS) => set({ targetTimeS })} />
         </Field>
       </div>
+      <p className="text-xs text-ink-3">Leave out anything that changes from brew to brew. Picking this preset only fills in what you set here.</p>
       <Field label="Notes">
         <textarea className="input min-h-16" value={d.notes} onChange={(e) => set({ notes: e.target.value })} placeholder="Pour schedule, filter, water…" maxLength={2000} />
       </Field>
       <ErrorText error={save.error} />
       <div className="flex gap-2">
-        <button className="btn btn-primary" disabled={save.isPending || d.ratio == null}>
+        <button className="btn btn-primary" disabled={save.isPending || empty}>
           {id ? 'Save preset' : 'Add preset'}
         </button>
         <button type="button" className="btn btn-ghost" onClick={onDone}>
@@ -389,7 +391,7 @@ function Recipes({ unit }: { unit: 'C' | 'F' }) {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{r.name}</p>
                   <p className="text-sm text-ink-2">
-                    {r.method} · {formatRatio(r)} · {formatTemp(r.tempC, unit)} · {formatTime(r.targetTimeS)}
+                    {formatPreset(r, unit)}
                   </p>
                   {r.notes && <p className="mt-1 line-clamp-2 text-xs text-ink-3">{r.notes}</p>}
                 </div>

@@ -29,13 +29,19 @@ func (f *RecipeFields) validate() error {
 	if math.IsNaN(f.Ratio) || f.Ratio < 0.5 || f.Ratio > 100 {
 		return errf(400, "ratio must be between 1:0.5 and 1:100")
 	}
-	if f.DoseG != nil && (*f.DoseG <= 0 || *f.DoseG > 5000) {
+	return validateOptional(f.DoseG, f.TempC, f.TargetTimeS)
+}
+
+// validateOptional checks the recipe fields that brews and presets both
+// allow to be blank.
+func validateOptional(doseG, tempC *float64, targetTimeS *int64) error {
+	if doseG != nil && (math.IsNaN(*doseG) || *doseG <= 0 || *doseG > 5000) {
 		return errf(400, "dose must be between 0 and 5000 g")
 	}
-	if f.TempC != nil && (*f.TempC < 0 || *f.TempC > 100) {
+	if tempC != nil && (math.IsNaN(*tempC) || *tempC < 0 || *tempC > 100) {
 		return errf(400, "temperature must be between 0 and 100 °C")
 	}
-	if f.TargetTimeS != nil && (*f.TargetTimeS < 0 || *f.TargetTimeS > 86400*2) {
+	if targetTimeS != nil && (*targetTimeS < 0 || *targetTimeS > 86400*2) {
 		return errf(400, "target time is out of range")
 	}
 	return nil
@@ -43,11 +49,18 @@ func (f *RecipeFields) validate() error {
 
 // ---- recipes ----
 
+// Recipe is a preset. Unlike a brew, every recipe field is optional so a
+// preset can hold just the parts that stay the same (say, dose and temp);
+// applying it fills only the fields it sets.
 type Recipe struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	RecipeFields
-	Notes string `json:"notes"`
+	ID          int64    `json:"id"`
+	Name        string   `json:"name"`
+	Method      string   `json:"method"`
+	DoseG       *float64 `json:"doseG"`
+	Ratio       *float64 `json:"ratio"`
+	TempC       *float64 `json:"tempC"`
+	TargetTimeS *int64   `json:"targetTimeS"`
+	Notes       string   `json:"notes"`
 }
 
 func (s *Server) listRecipes(w http.ResponseWriter, r *http.Request, u *User) error {
@@ -84,8 +97,17 @@ func (s *Server) readRecipe(w http.ResponseWriter, r *http.Request) (*Recipe, er
 	if in.Notes, err = trimMax("notes", in.Notes, 2000); err != nil {
 		return nil, err
 	}
-	if err := in.RecipeFields.validate(); err != nil {
+	if in.Method, err = trimMax("equipment", in.Method, 60); err != nil {
 		return nil, err
+	}
+	if in.Ratio != nil && (math.IsNaN(*in.Ratio) || *in.Ratio < 0.5 || *in.Ratio > 100) {
+		return nil, errf(400, "ratio must be between 1:0.5 and 1:100")
+	}
+	if err := validateOptional(in.DoseG, in.TempC, in.TargetTimeS); err != nil {
+		return nil, err
+	}
+	if in.Method == "" && in.DoseG == nil && in.Ratio == nil && in.TempC == nil && in.TargetTimeS == nil {
+		return nil, errf(400, "fill in at least one recipe field")
 	}
 	return &in, nil
 }

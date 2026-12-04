@@ -106,7 +106,14 @@ function BrewForm({ initial, brewId }: { initial: Draft; brewId?: number }) {
       set({ recipeId: null })
       return
     }
-    set({ recipeId: r.id, method: r.method, doseG: r.doseG, ratio: r.ratio, tempC: r.tempC, targetTimeS: r.targetTimeS })
+    // Partial presets: only fill the fields the preset sets, keep the rest.
+    const patch: Partial<Draft> = { recipeId: r.id }
+    if (r.method) patch.method = r.method
+    if (r.doseG != null) patch.doseG = r.doseG
+    if (r.ratio != null) patch.ratio = r.ratio
+    if (r.tempC != null) patch.tempC = r.tempC
+    if (r.targetTimeS != null) patch.targetTimeS = r.targetTimeS
+    set(patch)
     setPresetKey((k) => k + 1)
   }
 

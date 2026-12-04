@@ -118,9 +118,16 @@ export interface RecipeFields {
   targetTimeS: number | null
 }
 
-export interface Recipe extends RecipeFields {
+// A preset. Any recipe field can be left blank; applying the preset only
+// fills the fields it sets.
+export interface Recipe {
   id: number
   name: string
+  method: string
+  doseG: number | null
+  ratio: number | null
+  tempC: number | null
+  targetTimeS: number | null
   notes: string
 }
 
