@@ -55,7 +55,7 @@ export function RankingsPage() {
                     {c.favorited && <Heart size={13} className="ml-1.5 inline text-accent" fill="currentColor" />}
                   </p>
                   <p className="truncate text-xs text-ink-3">
-                    Day {c.day}
+                    <span className="font-semibold text-gold-text">Day {c.day}</span>
                     {c.info?.origin && ` · ${c.info.origin}`}
                     {c.info?.process && ` · ${c.info.process}`}
                   </p>
