@@ -22,12 +22,15 @@ import { formatRatio, formatTemp, formatTime } from '../lib/format'
 import { FlavorPicker } from '../components/Flavors'
 import { visibilityHint, visibilityOptions } from '../lib/visibility'
 import { FellowGuidePicker } from '../components/FellowGuide'
-import { fellowFields, fellowGrinderFor, fellowGuide, fellowNotes, type FellowDay, type FellowGuideKind } from '../lib/fellow'
+import { fellowFields, fellowGrinderFor, fellowGuide, fellowNotes, type FellowDay, type FellowGuideKind, type GuideFields } from '../lib/fellow'
 
 const newRoute = getRouteApi('/app/brews/new')
 const editRoute = getRouteApi('/app/brews/$brewId/edit')
 
 type Draft = Omit<BrewInput, 'ratio'> & { ratio: number | null }
+
+/** What a Fellow guide last wrote into the form, so later changes only replace a guide's values. */
+type GuideFill = { fields?: Partial<GuideFields>; grind?: string; notes?: string }
 
 const emptyDraft = (coffeeId: number | undefined, visibility: Visibility): Draft => ({
   coffeeId: coffeeId ?? 0,
@@ -94,7 +97,7 @@ function BrewForm({ initial, brewId }: { initial: Draft; brewId?: number }) {
   // The Fellow guide in use, and the grind and notes text it last filled in,
   // so switching guides, days or grinders replaces only what a guide wrote.
   const [guideKind, setGuideKind] = useState<FellowGuideKind | null>(null)
-  const [guideFill, setGuideFill] = useState<{ grind?: string; notes?: string }>({})
+  const [guideFill, setGuideFill] = useState<GuideFill>({})
 
   const save = useApiMutation(
     (body: BrewInput) =>
@@ -109,28 +112,51 @@ function BrewForm({ initial, brewId }: { initial: Draft; brewId?: number }) {
   )
 
   /**
-   * Fills the form from a Fellow guide. Recipe fields are replaced; the grind
-   * setting and notes only when empty or still what a guide put there.
+   * Fills the form from a Fellow guide, replacing the recipe fields. The grind
+   * setting and notes are only replaced when empty or still a guide's.
    */
-  function applyGuide(kind: FellowGuideKind | null, day = coffee?.day, grinderModel = grinder?.model, burrset = d.burrset) {
+  function applyGuide(kind: FellowGuideKind | null, day = coffee?.day) {
     setGuideKind(kind)
     const g = fellowGuide(day)
     if (!kind || !g) return
+    const fields = fellowFields(g, kind)
     const patch: Partial<Draft> = { recipeId: null }
     // Switching guides clears the dose and time the last one set when the
     // new one has none (Aiden asks for the dose at brew time).
     if (guideKind && guideKind !== kind) Object.assign(patch, { doseG: null, targetTimeS: null })
-    Object.assign(patch, fellowFields(g, kind))
-    const fill = { ...guideFill }
+    Object.assign(patch, fields)
+    const fill: GuideFill = { ...guideFill, fields }
     const notes = fellowNotes(g, kind, unit)
     if (!d.notes.trim() || d.notes === guideFill.notes) {
       patch.notes = notes
       fill.notes = notes
     }
-    Object.assign(patch, guideGrind(g, kind, grinderModel, burrset, fill))
+    Object.assign(patch, guideGrind(g, kind, grinder?.model, d.burrset, fill))
     setGuideFill(fill)
     set(patch)
     setPresetKey((k) => k + 1)
+  }
+
+  /**
+   * When the day changes under a selected guide: if the recipe fields are
+   * still exactly what the guide wrote, switch to the new day's guide;
+   * otherwise keep the user's edits and let go of the guide, so they re-pick
+   * it to apply the new day's values.
+   */
+  function changeGuideDay(day: number | undefined) {
+    if (!guideKind) return
+    const untouched = (Object.keys(guideFill.fields ?? {}) as (keyof GuideFields)[]).every((k) => d[k] === guideFill.fields?.[k])
+    if (untouched) {
+      applyGuide(guideKind, day)
+      return
+    }
+    // The old day's notes and grind no longer apply; drop them unless edited.
+    const patch: Partial<Draft> = {}
+    if (guideFill.notes != null && d.notes === guideFill.notes) patch.notes = ''
+    if (guideFill.grind != null && d.grindSetting === guideFill.grind) patch.grindSetting = ''
+    set(patch)
+    setGuideFill({})
+    setGuideKind(null)
   }
 
   /** The grind setting for the guide on this grinder, if it should replace the current one. */
@@ -194,7 +220,7 @@ function BrewForm({ initial, brewId }: { initial: Draft; brewId?: number }) {
               onChange={(e) => {
                 const id = Number(e.target.value)
                 set({ coffeeId: id })
-                if (guideKind) applyGuide(guideKind, coffees?.find((c) => c.id === id)?.day)
+                changeGuideDay(coffees?.find((c) => c.id === id)?.day)
               }}
               required
             >
@@ -298,7 +324,16 @@ function BrewForm({ initial, brewId }: { initial: Draft; brewId?: number }) {
                   ))}
                 </select>
               ) : (
-                <input className="input" value={d.burrset} onChange={(e) => set({ burrset: e.target.value })} placeholder={grinder ? 'Stock' : '—'} disabled={!grinder} />
+                <input
+                  className="input"
+                  value={d.burrset}
+                  onChange={(e) => {
+                    set({ burrset: e.target.value })
+                    refreshGuideGrind(grinder?.model, e.target.value)
+                  }}
+                  placeholder={grinder ? 'Stock' : '—'}
+                  disabled={!grinder}
+                />
               )}
             </Field>
           </div>

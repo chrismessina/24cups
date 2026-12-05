@@ -117,7 +117,7 @@ export function fellowNotes(g: FellowDay, kind: FellowGuideKind, unit: 'C' | 'F'
   }
 }
 
-type GuideFields = Pick<BrewInput, 'method' | 'doseG' | 'tempC' | 'targetTimeS'> & { ratio: number }
+export type GuideFields = Pick<BrewInput, 'method' | 'doseG' | 'tempC' | 'targetTimeS'> & { ratio: number }
 
 /**
  * Recipe fields a guide sets. Aiden profiles have no dose or brew time (the
