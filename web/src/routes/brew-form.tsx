@@ -29,7 +29,11 @@ const editRoute = getRouteApi('/app/brews/$brewId/edit')
 
 type Draft = Omit<BrewInput, 'ratio'> & { ratio: number | null }
 
-/** What a Fellow guide last wrote into the form, so later changes only replace a guide's values. */
+/**
+ * What a Fellow guide or preset last wrote into the form, so later changes
+ * only replace those values and never ones the user typed. Grind and notes
+ * are only ever set by a guide.
+ */
 type GuideFill = { fields?: Partial<GuideFields>; grind?: string; notes?: string }
 
 const emptyDraft = (coffeeId: number | undefined, visibility: Visibility): Draft => ({
@@ -121,9 +125,10 @@ function BrewForm({ initial, brewId }: { initial: Draft; brewId?: number }) {
     if (!kind || !g) return
     const fields = fellowFields(g, kind)
     const patch: Partial<Draft> = { recipeId: null }
-    // Switching guides clears the dose and time the last one set when the
-    // new one has none (Aiden asks for the dose at brew time).
-    if (guideKind && guideKind !== kind) Object.assign(patch, { doseG: null, targetTimeS: null })
+    // Clear a dose or time the last guide or preset filled in when this guide
+    // has none (Aiden asks for the dose at brew time). Typed values stay.
+    if (d.doseG != null && d.doseG === guideFill.fields?.doseG) patch.doseG = null
+    if (d.targetTimeS != null && d.targetTimeS === guideFill.fields?.targetTimeS) patch.targetTimeS = null
     Object.assign(patch, fields)
     const fill: GuideFill = { ...guideFill, fields }
     const notes = fellowNotes(g, kind, unit)
@@ -194,6 +199,10 @@ function BrewForm({ initial, brewId }: { initial: Draft; brewId?: number }) {
     if (r.ratio != null) patch.ratio = r.ratio
     if (r.tempC != null) patch.tempC = r.tempC
     if (r.targetTimeS != null) patch.targetTimeS = r.targetTimeS
+    // A guide's notes and grind don't belong to the preset's recipe.
+    if (guideFill.notes != null && d.notes === guideFill.notes) patch.notes = ''
+    if (guideFill.grind != null && d.grindSetting === guideFill.grind) patch.grindSetting = ''
+    setGuideFill({ fields: { doseG: patch.doseG, targetTimeS: patch.targetTimeS } })
     set(patch)
     setPresetKey((k) => k + 1)
   }
