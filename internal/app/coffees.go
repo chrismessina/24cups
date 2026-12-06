@@ -62,6 +62,15 @@ type CoffeeDetail struct {
 	// Flavors is nil on sealed doors; while tasting blind it has only the
 	// taster count.
 	Flavors *Flavors `json:"flavors,omitempty"`
+	// FavoritedBy lists other people who favorited the coffee, limited to
+	// those who share a group with the viewer (favorites are otherwise
+	// anonymous). Set only once the coffee is revealed for a signed-in viewer.
+	FavoritedBy []Favoriter `json:"favoritedBy,omitempty"`
+}
+
+type Favoriter struct {
+	UserID      int64  `json:"userId"`
+	DisplayName string `json:"displayName"`
 }
 
 type GroupStats struct {
@@ -284,6 +293,11 @@ func (s *Server) coffeeDetail(ctx context.Context, u *User, id int64, today int,
 	if group > 0 {
 		return d, nil
 	}
+	if !u.anon {
+		if d.FavoritedBy, err = s.favoritedBy(ctx, u, id, 0); err != nil {
+			return nil, err
+		}
+	}
 
 	groups, err := s.rdb.QueryContext(ctx, `
 		SELECT g.id, g.name FROM groups g JOIN group_members m ON m.group_id = g.id
@@ -317,6 +331,46 @@ func (s *Server) coffeeDetail(ctx context.Context, u *User, id int64, today int,
 		d.GroupStats = append(d.GroupStats, gs)
 	}
 	return d, nil
+}
+
+// favoritedBy returns the people other than u who favorited coffee id,
+// oldest favorite first. With group > 0 it lists that group's members under
+// their group names; otherwise anyone sharing a group with u, under their
+// profile names.
+func (s *Server) favoritedBy(ctx context.Context, u *User, id, group int64) ([]Favoriter, error) {
+	var rows *sql.Rows
+	var err error
+	if group > 0 {
+		rows, err = s.rdb.QueryContext(ctx, `
+			SELECT f.user_id, COALESCE(NULLIF(m.display_name, ''), us.display_name)
+			FROM favorites f
+			JOIN users us ON us.id = f.user_id
+			JOIN group_members m ON m.user_id = f.user_id AND m.group_id = ?
+			WHERE f.coffee_id = ? AND f.user_id != ?
+			ORDER BY f.created_at, f.user_id`, group, id, u.ID)
+	} else {
+		rows, err = s.rdb.QueryContext(ctx, `
+			SELECT f.user_id, us.display_name
+			FROM favorites f
+			JOIN users us ON us.id = f.user_id
+			WHERE f.coffee_id = ? AND f.user_id != ? AND EXISTS (
+				SELECT 1 FROM group_members gv JOIN group_members gf ON gf.group_id = gv.group_id
+				WHERE gv.user_id = ? AND gf.user_id = f.user_id)
+			ORDER BY f.created_at, f.user_id`, id, u.ID, u.ID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Favoriter
+	for rows.Next() {
+		var f Favoriter
+		if err := rows.Scan(&f.UserID, &f.DisplayName); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
 }
 
 func (s *Server) coffeeExists(ctx context.Context, id int64) error {

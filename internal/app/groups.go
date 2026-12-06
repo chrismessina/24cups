@@ -591,6 +591,12 @@ func (s *Server) getGroupCoffee(w http.ResponseWriter, r *http.Request, u *User)
 		writeJSON(w, 200, out)
 		return nil
 	}
+	// Only members see who in the group favorited it.
+	if g.Role != "" {
+		if d.FavoritedBy, err = s.favoritedBy(r.Context(), u, cid, gid); err != nil {
+			return err
+		}
+	}
 	// Same sharing rule as the group page.
 	shared := `b.visibility = 'public'`
 	if g.Role != "" {

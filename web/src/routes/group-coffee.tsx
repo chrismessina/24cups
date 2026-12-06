@@ -81,7 +81,7 @@ export function GroupCoffeePage() {
         <aside className="space-y-4 lg:self-start">
           {c.revealed ? (
             <>
-              <StatsPanel c={c} title={g.name} />
+              <StatsPanel c={c} title={g.name} includeMe={g.role !== ''} />
               {c.flavors && <FlavorPanel flavors={c.flavors} title={`What ${g.name} tastes`} />}
             </>
           ) : c.opened ? (

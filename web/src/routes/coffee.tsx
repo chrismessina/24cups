@@ -67,7 +67,22 @@ export function BlindPanel({ c, onReveal, pending }: { c: CoffeeDetail; onReveal
   )
 }
 
-export function StatsPanel({ c, title = 'Community' }: { c: CoffeeDetail; title?: string }) {
+function FavoritedBy({ c, includeMe }: { c: CoffeeDetail; includeMe: boolean }) {
+  const others = c.favoritedBy ?? []
+  const me = includeMe && c.favorited
+  if (!me && !others.length) return null
+  const names = [...(me ? ['you'] : []), ...others.map((f) => f.displayName)]
+  return (
+    <p className="mt-3 flex items-start gap-1.5 text-sm text-ink-2">
+      <Heart size={14} className="mt-0.5 shrink-0 text-accent" fill="currentColor" />
+      <span>
+        Favorited by <span className="font-medium text-ink">{names.join(', ')}</span>
+      </span>
+    </p>
+  )
+}
+
+export function StatsPanel({ c, title = 'Community', includeMe = true }: { c: CoffeeDetail; title?: string; includeMe?: boolean }) {
   const s = c.stats!
   return (
     <section className="card p-5">
@@ -86,6 +101,7 @@ export function StatsPanel({ c, title = 'Community' }: { c: CoffeeDetail; title?
         </div>
       </div>
       <StatRow stats={s} className="mt-3" />
+      <FavoritedBy c={c} includeMe={includeMe} />
       {c.myAvg != null && (
         <p className="mt-3 text-sm">
           Your average: <span className="font-semibold">{formatRating(c.myAvg)}</span>

@@ -94,11 +94,21 @@ export interface Flavors {
   once: FlavorCount[] | null
 }
 
+export interface Favoriter {
+  userId: number
+  displayName: string
+}
+
 export interface CoffeeDetail extends Coffee {
   distribution?: number[]
   groupStats?: GroupStats[]
   /** Absent on sealed doors. */
   flavors?: Flavors
+  /**
+   * Other people who favorited it, limited to those sharing a group with the
+   * viewer (in a group view, that group's members). Absent until revealed.
+   */
+  favoritedBy?: Favoriter[]
 }
 
 /** One coffee seen through a group: stats and flavors count only its members. */
