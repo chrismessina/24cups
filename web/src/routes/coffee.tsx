@@ -151,7 +151,8 @@ export function CoffeePage() {
   // Today's name and origin come with the coffee; other doors need a peek.
   const shown = c?.preview ?? peek.peek
   const { data: all } = useQuery({ ...coffeesQuery(view), enabled: ready })
-  const { data: brews } = useQuery({ ...coffeeBrewsQuery(coffeeId, pageView), enabled: ready && !!c?.revealed })
+  // Fetch once opened: before a reveal the server still returns your own brews (unrated ones included).
+  const { data: brews } = useQuery({ ...coffeeBrewsQuery(coffeeId, pageView), enabled: ready && !!c?.opened })
   useDayNav(all, coffeeId)
 
   const open = useApiMutation(() => api(`/coffees/${coffeeId}/open`, { method: 'POST' }), coffeeKeys)

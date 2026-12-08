@@ -56,6 +56,12 @@ func TestBlindUntilRated(t *testing.T) {
 	if c.Revealed {
 		t.Errorf("unrated brew revealed spoilers")
 	}
+	// Bob still sees his own unrated brew, and only that.
+	brews = nil
+	bob.do("GET", "/coffees/1/brews", "", &brews)
+	if len(brews) != 1 || !brews[0].Mine {
+		t.Errorf("before rating, want only bob's own brew, got %+v", brews)
+	}
 	bob.do("POST", "/brews", `{"coffeeId":1,"method":"V60","ratio":16,"rating":4}`, nil)
 	c = CoffeeDetail{}
 	bob.do("GET", "/coffees/1", "", &c)
